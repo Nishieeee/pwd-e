@@ -9,7 +9,6 @@ use App\Models\JobPosting;
 use App\Notifications\JobInvitationReceived;
 use App\Notifications\JobInvitationWithdrawn;
 use App\Services\Matching\ProfileMatchScorer;
-use App\Support\MatchBreakdownPresenter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -462,34 +461,43 @@ class Talents extends Component
             : collect();
 
         $bestScore = -1;
+        $bestSkillsPct = 0;
+        $bestAccessPct = 0;
         $bestJob = null;
 
         foreach ($jobs as $job) {
             $stored = $storedByJob->get($job->id);
-            $pct = $stored
-                ? (int) round(((float) $stored->total_score) * 100)
-                : (int) round($scorer->scoreModels($candidate, $job)['total_score'] * 100);
+            if ($stored) {
+                $pct = (int) round(((float) $stored->total_score) * 100);
+                $skillsPct = (int) round(((float) $stored->skills_score) * 100);
+                $accessPct = (int) round(((float) $stored->accessibility_score) * 100);
+            } else {
+                $computed = $scorer->scoreModels($candidate, $job);
+                $pct = (int) round($computed['total_score'] * 100);
+                $skillsPct = (int) round($computed['skills_score'] * 100);
+                $accessPct = (int) round($computed['accessibility_score'] * 100);
+            }
 
             if ($pct > $bestScore) {
                 $bestScore = $pct;
+                $bestSkillsPct = $skillsPct;
+                $bestAccessPct = $accessPct;
                 $bestJob = $job;
             }
         }
 
         if ($bestJob && $bestScore >= 0) {
             $candidate->match_score = $bestScore;
+            $candidate->match_skills_pct = $bestSkillsPct;
+            $candidate->match_access_pct = $bestAccessPct;
             $candidate->matched_job_id = $bestJob->id;
             $candidate->matched_job_title = $bestJob->title;
-            $candidate->match_breakdown = MatchBreakdownPresenter::build(
-                $candidate,
-                $bestJob,
-                (float) $bestScore
-            );
         } else {
             $candidate->match_score = null;
+            $candidate->match_skills_pct = null;
+            $candidate->match_access_pct = null;
             $candidate->matched_job_id = null;
             $candidate->matched_job_title = null;
-            $candidate->match_breakdown = null;
         }
 
         return $candidate;

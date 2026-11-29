@@ -209,8 +209,8 @@
             </div>
 
             <!-- Employer Profile Card -->
-            <div class="flex items-start gap-2.5 px-2.5 py-2.5 rounded-lg bg-white/[0.03] border border-[#1e293b]">
-                <div class="w-9 h-9 rounded-full bg-[#244F73] text-white flex items-center justify-center font-semibold text-xs border border-white/20 shrink-0 mt-0.5">
+            <div class="flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg bg-white/[0.03] border border-[#1e293b]">
+                <div class="w-9 h-9 rounded-full bg-[#244F73] text-white flex items-center justify-center font-semibold text-xs border border-white/20 shrink-0">
                     {{ $employerUser?->initials() ?? 'AE' }}
                 </div>
                 <div class="min-w-0 flex-1">
@@ -223,18 +223,6 @@
                         </svg>
                         <span class="truncate">Active Employer</span>
                     </div>
-                    @if($employerProfile)
-                        <div class="mt-1.5 flex items-center gap-1.5 text-[11px]">
-                            <a href="{{ route('employer.profile') }}?tab=edit" class="text-sky-400 hover:text-sky-300 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded">
-                                {{ __('Edit Profile') }}
-                            </a>
-                            <span class="text-gray-400/60" aria-hidden="true">&middot;</span>
-                            <a href="{{ route('candidate.employers.show', $employerProfile) }}" target="_blank" rel="noopener noreferrer" class="text-gray-300 hover:text-white hover:underline inline-flex items-center gap-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded">
-                                <span>{{ __('Public View') }}</span>
-                                <svg class="size-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                            </a>
-                        </div>
-                    @endif
                 </div>
             </div>
         </div>

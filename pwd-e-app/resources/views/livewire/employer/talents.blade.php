@@ -292,16 +292,16 @@
                         </div>
 
                         @if($candidate->match_score !== null && $candidate->matched_job_title)
-                            <div class="rounded-xl border border-primary-border/60 bg-surface/70 px-3 py-2 space-y-1.5">
-                                <div class="flex items-center justify-between gap-2 text-[11px]">
-                                    <span class="text-body-muted font-medium truncate">
-                                        {{ $matchJobFilter === 'best' ? __('Best fit:') : __('Matched to:') }}
-                                        <strong class="text-primary-dark">{{ $candidate->matched_job_title }}</strong>
-                                    </span>
-                                </div>
-                                @if(!empty($candidate->match_breakdown))
-                                    <x-match-breakdown-drawer :breakdown="$candidate->match_breakdown" :buttonLabel="__('View Match Breakdown')" />
-                                @endif
+                            <div class="rounded-lg border border-primary-border/50 bg-surface/60 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                                <span class="text-body-muted truncate min-w-0" title="{{ $candidate->matched_job_title }}">
+                                    {{ $matchJobFilter === 'best' ? __('Best fit:') : __('Role:') }}
+                                    <strong class="text-primary-dark font-semibold">{{ $candidate->matched_job_title }}</strong>
+                                </span>
+                                <span class="shrink-0 text-[10px] font-semibold text-body-muted tabular-nums whitespace-nowrap">
+                                    {{ __('Skills') }} <strong class="text-primary-dark">{{ $candidate->match_skills_pct }}%</strong>
+                                    &middot;
+                                    {{ __('Access') }} <strong class="text-secondary">{{ $candidate->match_access_pct }}%</strong>
+                                </span>
                             </div>
                         @endif
 

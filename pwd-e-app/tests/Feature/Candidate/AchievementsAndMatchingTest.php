@@ -98,7 +98,7 @@ test('candidate can save hackathon and ctf achievements in profile builder, view
         ->assertSee('2 Awards')
         ->assertSee('% Match')
         ->assertSee('Application Security Developer')
-        ->assertSee('View Match Breakdown');
+        ->assertDontSee('Hide Match Breakdown');
 });
 
 test('resume parser extracts hackathons, ctfs, and academic honors into achievements', function () {

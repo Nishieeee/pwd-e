@@ -28,20 +28,20 @@
     >
         <!-- Top 2-Dimension Summary -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div class="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 flex items-center justify-between">
-                <div>
-                    <div class="text-[11px] font-bold uppercase tracking-wide text-emerald-800">Accessibility Fit</div>
-                    <div class="text-xs text-emerald-900">Workplace accommodations</div>
+            <div class="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 flex items-center justify-between gap-2 min-w-0">
+                <div class="min-w-0">
+                    <div class="text-[11px] font-bold uppercase tracking-wide text-emerald-800 truncate">Accessibility Fit</div>
+                    <div class="text-xs text-emerald-900 truncate">Workplace accommodations</div>
                 </div>
-                <span class="text-lg font-bold text-emerald-800 tabular-nums">{{ $breakdown['accessibility_pct'] }}%</span>
+                <span class="text-base sm:text-lg font-bold text-emerald-800 tabular-nums shrink-0">{{ $breakdown['accessibility_pct'] }}%</span>
             </div>
 
-            <div class="rounded-lg border border-[#B8D0E2] bg-white px-3 py-2.5 flex items-center justify-between">
-                <div>
-                    <div class="text-[11px] font-bold uppercase tracking-wide text-[#244F73]">Skills &amp; Achievements</div>
-                    <div class="text-xs text-gray-600">Résumé, awards, trainings &amp; credentials</div>
+            <div class="rounded-lg border border-[#B8D0E2] bg-white px-3 py-2.5 flex items-center justify-between gap-2 min-w-0">
+                <div class="min-w-0">
+                    <div class="text-[11px] font-bold uppercase tracking-wide text-[#244F73] truncate">Skills &amp; Achievements</div>
+                    <div class="text-xs text-gray-600 truncate">Résumé, awards &amp; credentials</div>
                 </div>
-                <span class="text-lg font-bold text-[#1A2840] tabular-nums">{{ $breakdown['skills_achievement_pct'] }}%</span>
+                <span class="text-base sm:text-lg font-bold text-[#1A2840] tabular-nums shrink-0">{{ $breakdown['skills_achievement_pct'] }}%</span>
             </div>
         </div>
 
