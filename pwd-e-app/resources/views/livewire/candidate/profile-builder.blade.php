@@ -1234,6 +1234,92 @@
                     </button>
                 </div>
 
+                <!-- 3D. Achievements, Hackathons, CTFs & Awards -->
+                <div class="space-y-5 pt-8 border-t border-gray-200/80">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 class="text-base font-bold text-[#1A2840]">Achievements, Hackathons &amp; Awards</h3>
+                            <span class="inline-flex items-center rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                                Boosts Job Fit Score
+                            </span>
+                        </div>
+                        <p class="text-xs sm:text-[13px] text-gray-500 mt-1 leading-relaxed max-w-2xl">
+                            Highlight hackathon wins, CTF competitions, coding contests, academic honors (e.g. Cum Laude, Dean&apos;s List), or industry recognitions. Role-relevant achievements directly increase your match fit score.
+                        </p>
+                    </div>
+
+                    @foreach($achievements as $aIndex => $achItem)
+                        <div wire:key="achievement-row-{{ $aIndex }}" class="p-5 rounded-xl border border-amber-200/70 bg-amber-50/25 space-y-4">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-amber-900 uppercase tracking-wider">Achievement / Award #{{ $aIndex + 1 }}</span>
+                                @if(count($achievements) > 1 || !empty($achItem['title']) || !empty($achItem['issuer']))
+                                    <button type="button"
+                                            wire:click="removeAchievement({{ $aIndex }})"
+                                            class="text-xs font-semibold text-rose-600 hover:text-rose-800 hover:underline cursor-pointer">
+                                        Remove
+                                    </button>
+                                @endif
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                                <div class="md:col-span-5">
+                                    <label for="ach-title-{{ $aIndex }}" class="block text-xs sm:text-[13px] font-semibold text-[#1A2840] mb-1.5">Achievement / Competition Title</label>
+                                    <input id="ach-title-{{ $aIndex }}"
+                                           type="text"
+                                           wire:model.live="achievements.{{ $aIndex }}.title"
+                                           placeholder="e.g., 1st Place National Hackathon / PH CTF Champion"
+                                           class="h-11 w-full px-3.5 rounded-lg border border-gray-300 bg-white text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:border-[#244F73]" />
+                                </div>
+                                <div class="md:col-span-4">
+                                    <label for="ach-cat-{{ $aIndex }}" class="block text-xs sm:text-[13px] font-semibold text-[#1A2840] mb-1.5">Category</label>
+                                    <select id="ach-cat-{{ $aIndex }}"
+                                            wire:model.live="achievements.{{ $aIndex }}.category"
+                                            class="h-11 w-full px-3 rounded-lg border border-gray-300 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:border-[#244F73]">
+                                        @foreach($achievementCategories as $catKey => $catLabel)
+                                            <option value="{{ $catKey }}">{{ $catLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="md:col-span-3">
+                                    <label for="ach-year-{{ $aIndex }}" class="block text-xs sm:text-[13px] font-semibold text-[#1A2840] mb-1.5">Year</label>
+                                    <input id="ach-year-{{ $aIndex }}"
+                                           type="text"
+                                           inputmode="numeric"
+                                           maxlength="4"
+                                           wire:model.live="achievements.{{ $aIndex }}.year_achieved"
+                                           placeholder="2025"
+                                           class="h-11 w-full px-3.5 rounded-lg border border-gray-300 bg-white text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:border-[#244F73]" />
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                                <div class="md:col-span-5">
+                                    <label for="ach-issuer-{{ $aIndex }}" class="block text-xs sm:text-[13px] font-semibold text-[#1A2840] mb-1.5">Organizer / Event / Institution</label>
+                                    <input id="ach-issuer-{{ $aIndex }}"
+                                           type="text"
+                                           wire:model.live="achievements.{{ $aIndex }}.issuer"
+                                           placeholder="e.g., DICT / Google Developer Groups / DEF CON PH"
+                                           class="h-11 w-full px-3.5 rounded-lg border border-gray-300 bg-white text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:border-[#244F73]" />
+                                </div>
+                                <div class="md:col-span-7">
+                                    <label for="ach-desc-{{ $aIndex }}" class="block text-xs sm:text-[13px] font-semibold text-[#1A2840] mb-1.5">Key Project / Tech Stack / Impact <span class="font-normal text-gray-500">(Optional)</span></label>
+                                    <input id="ach-desc-{{ $aIndex }}"
+                                           type="text"
+                                           wire:model.live="achievements.{{ $aIndex }}.description"
+                                           placeholder="e.g., Built accessible Laravel + Python web scanner; ranked 1st of 45 teams"
+                                           class="h-11 w-full px-3.5 rounded-lg border border-gray-300 bg-white text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:border-[#244F73]" />
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+
+                    <button type="button"
+                            wire:click="addAchievement"
+                            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-gray-300 bg-white text-xs font-bold text-[#244F73] hover:bg-gray-50 hover:border-gray-400 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#244F73] focus-visible:ring-offset-2">
+                        <span>+ Add achievement or award</span>
+                    </button>
+                </div>
+
                 <!-- 4. Education (Single Dropdown: Highest Educational Attainment + Strictly Optional Certificate) -->
                 <div class="space-y-6 pt-8 border-t border-gray-200/80">
                     <div>
@@ -2041,6 +2127,23 @@
                     @endforelse
                 </div>
 
+                @if(!empty($validAchievements))
+                    <div class="space-y-2.5 pb-4 border-b border-gray-100">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-bold text-[#1A2840]">Achievements, Hackathons &amp; Awards</h3>
+                            <button type="button" wire:click="goToStep(2)" class="text-xs font-bold text-[#244F73] hover:underline">Edit</button>
+                        </div>
+                        @foreach($validAchievements as $ach)
+                            <div class="text-xs text-[#1A2840]">
+                                <span class="font-bold">&#9733; {{ $ach['title'] }}</span>
+                                @if(!empty($ach['issuer']) || !empty($ach['year_achieved']))
+                                    <span class="text-gray-500"> &middot; {{ implode(' · ', array_filter([$ach['issuer'], $ach['year_achieved']])) }}</span>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
                 @if(!empty($validTrainings) || !empty($validCertifications))
                     <div class="space-y-2.5 pb-4 border-b border-gray-100">
                         <div class="flex items-center justify-between">
@@ -2503,6 +2606,34 @@
                             </div>
                         </section>
 
+                        {{-- 3B. Achievements, Hackathons & Awards --}}
+                        @if(!empty($validAchievements))
+                            <section class="resume-no-break break-inside-avoid space-y-3">
+                                <h5 class="font-heading text-xs font-bold uppercase tracking-wider text-primary-dark pb-1.5 border-b border-gray-100 flex items-center gap-2">
+                                    <svg class="size-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                                    <span>{{ __('Achievements, Hackathons & Awards') }}</span>
+                                </h5>
+                                <div class="space-y-3">
+                                    @foreach($validAchievements as $ach)
+                                        <div class="resume-no-break break-inside-avoid space-y-0.5 text-sm border-l-2 border-amber-400 pl-3.5 py-0.5">
+                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                                <h6 class="font-bold text-primary-dark">{{ $ach['title'] }}</h6>
+                                                @if(!empty($ach['year_achieved']))
+                                                    <span class="text-xs text-body-muted font-medium tabular-nums">{{ $ach['year_achieved'] }}</span>
+                                                @endif
+                                            </div>
+                                            <p class="text-xs font-semibold text-primary">
+                                                {{ implode(' · ', array_filter([$ach['category_label'] ?? null, $ach['issuer'] ?: null])) }}
+                                            </p>
+                                            @if(!empty($ach['description']))
+                                                <p class="text-xs text-body-muted leading-relaxed pt-0.5">{{ $ach['description'] }}</p>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </section>
+                        @endif
+
                         {{-- 4. Educational Attainment --}}
                         <section class="resume-no-break break-inside-avoid space-y-4">
                             <h5 class="font-heading text-xs font-bold uppercase tracking-wider text-primary-dark pb-1.5 border-b border-gray-100 flex items-center gap-2">
@@ -2699,6 +2830,31 @@
                                         <div class="text-xs text-gray-600 font-medium">{{ $exp['company_name'] ?? 'Company' }}</div>
                                         @if(!empty($exp['description']))
                                             <p class="text-[11px] text-gray-500 leading-relaxed">{{ $exp['description'] }}</p>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    <!-- Achievements & Awards Card -->
+                    @if(!empty($validAchievements))
+                        <div class="p-4 rounded-xl border border-amber-200 bg-amber-50/50 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-amber-900 uppercase tracking-wider">Achievements &amp; Awards ({{ count($validAchievements) }})</span>
+                                <span class="text-[11px] text-amber-800 font-semibold">&#10003; Populated</span>
+                            </div>
+                            <div class="space-y-1.5">
+                                @foreach($validAchievements as $vAch)
+                                    <div class="p-2.5 rounded-lg bg-white border border-amber-200/80 flex items-center justify-between gap-2">
+                                        <div>
+                                            <div class="font-bold text-[#1A2840]">{{ $vAch['title'] }}</div>
+                                            @if(!empty($vAch['issuer']))
+                                                <div class="text-[11px] text-gray-600">{{ $vAch['issuer'] }}</div>
+                                            @endif
+                                        </div>
+                                        @if(!empty($vAch['year_achieved']))
+                                            <span class="text-[11px] font-semibold text-amber-900 shrink-0">{{ $vAch['year_achieved'] }}</span>
                                         @endif
                                     </div>
                                 @endforeach

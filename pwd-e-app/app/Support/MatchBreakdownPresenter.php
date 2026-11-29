@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Models\CandidateProfile;
 use App\Models\JobPosting;
+use App\Services\Matching\ProfileMatchScorer;
+use Illuminate\Support\Facades\Schema;
 
 class MatchBreakdownPresenter
 {
@@ -31,6 +33,13 @@ class MatchBreakdownPresenter
     {
         $resolvedOverall = $overallPct !== null ? (int) round($overallPct) : 92;
 
+        // Achievements, Hackathons, CTFs & Awards
+        $achievements = ($profile && Schema::hasTable('candidate_achievements'))
+            ? ($profile->relationLoaded('achievements') ? $profile->achievements : $profile->achievements()->get())
+            : collect();
+
+        $achievementCorpus = strtolower($achievements->map(fn ($a) => ($a->title ?? '').' '.($a->description ?? ''))->implode(' '));
+
         $jobSkills = is_array($job?->required_skills) ? array_values(array_filter(array_map('trim', $job->required_skills))) : [];
         $candidateSkills = is_array($profile?->skills) ? array_values(array_filter(array_map('trim', $profile->skills))) : [];
 
@@ -43,6 +52,9 @@ class MatchBreakdownPresenter
                     $found = true;
                     break;
                 }
+            }
+            if (! $found && $reqSkill !== '' && $achievementCorpus !== '' && stripos($achievementCorpus, strtolower($reqSkill)) !== false) {
+                $found = true;
             }
             if ($found) {
                 $matchedSkills[] = $reqSkill;
@@ -96,7 +108,7 @@ class MatchBreakdownPresenter
         $expPct = $experiences->isNotEmpty() ? min(100, 80 + ($experiences->count() * 10)) : 70;
 
         // Trainings & Seminars
-        $trainings = $profile
+        $trainings = ($profile && Schema::hasTable('candidate_trainings'))
             ? ($profile->relationLoaded('trainings') ? $profile->trainings : $profile->trainings()->get())
             : collect();
         $trainingTitles = $trainings->map(fn ($t) => trim($t->title.($t->organizer ? ' ('.$t->organizer.')' : '')))->filter()->values()->all();
@@ -111,10 +123,27 @@ class MatchBreakdownPresenter
             $certTitles[] = $profile->highest_education;
         }
 
-        $achievementCount = $trainings->count() + $proCerts->count();
-        $achievementPct = $achievementCount > 0 ? min(100, 82 + ($achievementCount * 6)) : (! empty($profile?->highest_education) ? 80 : 70);
+        $relevantAchievementsCount = 0;
+        $achievementLabels = [];
+        foreach ($achievements as $ach) {
+            $isRel = ProfileMatchScorer::isAchievementRelevantToJob($ach, $job);
+            if ($isRel) {
+                $relevantAchievementsCount++;
+            }
+            $meta = implode(' · ', array_filter([$ach->issuer, $ach->year_achieved]));
+            $achievementLabels[] = trim($ach->title.($meta !== '' ? ' ('.$meta.')' : ''));
+        }
 
-        $skillsAchievementPct = (int) round(($skillsPct * 0.5) + ($expPct * 0.25) + ($achievementPct * 0.25));
+        $awardsPct = $achievements->isNotEmpty()
+            ? min(100, 85 + ($achievements->count() * 5) + ($relevantAchievementsCount * 5))
+            : 70;
+
+        $credCount = $trainings->count() + $proCerts->count();
+        $credPct = $credCount > 0 ? min(100, 82 + ($credCount * 6)) : (! empty($profile?->highest_education) ? 80 : 70);
+
+        $skillsAchievementPct = $achievements->isNotEmpty()
+            ? (int) round(($skillsPct * 0.45) + ($awardsPct * 0.20) + ($expPct * 0.20) + ($credPct * 0.15))
+            : (int) round(($skillsPct * 0.50) + ($expPct * 0.25) + ($credPct * 0.25));
 
         return [
             'overall_pct' => $resolvedOverall,
@@ -136,10 +165,25 @@ class MatchBreakdownPresenter
                     'badge' => count($jobSkills) > 0 ? count($matchedSkills).'/'.count($jobSkills).' Matched' : count($candidateSkills).' Skills',
                     'pct' => $skillsPct,
                     'summary' => count($jobSkills) > 0
-                        ? count($matchedSkills).' of '.count($jobSkills).' job skill requirements found on candidate profile/résumé'
+                        ? count($matchedSkills).' of '.count($jobSkills).' job skill requirements aligned with candidate profile & achievements'
                         : 'Evaluated from candidate résumé skills',
                     'matched_items' => ! empty($matchedSkills) ? $matchedSkills : array_slice($candidateSkills, 0, 5),
                     'extra_items' => array_slice($missingSkills, 0, 3),
+                ],
+                [
+                    'key' => 'achievements',
+                    'label' => 'Achievements, Hackathons & Awards',
+                    'badge' => $achievements->isNotEmpty()
+                        ? ($relevantAchievementsCount > 0 ? $relevantAchievementsCount.' Role-Relevant' : $achievements->count().' Award(s)')
+                        : 'Optional Boost',
+                    'pct' => $awardsPct,
+                    'summary' => $achievements->isNotEmpty()
+                        ? ($relevantAchievementsCount > 0
+                            ? $relevantAchievementsCount.' of '.$achievements->count().' achievement(s) (e.g. hackathons, CTFs, competitions, honors) directly reinforce this role'
+                            : 'Includes '.$achievements->count().' documented competition, academic, or professional achievement(s)')
+                        : 'Add hackathons, CTFs, academic honors, or industry awards in Profile Builder to boost match fit',
+                    'matched_items' => array_slice($achievementLabels, 0, 5),
+                    'extra_items' => [],
                 ],
                 [
                     'key' => 'experience_trainings',
@@ -156,7 +200,7 @@ class MatchBreakdownPresenter
                     'key' => 'certifications_education',
                     'label' => 'Certifications, TESDA & Education',
                     'badge' => $proCerts->count() > 0 ? $proCerts->count().' Credential(s)' : ($profile?->highest_education ? 'Education Verified' : 'Optional'),
-                    'pct' => $achievementPct,
+                    'pct' => $credPct,
                     'summary' => $proCerts->count() > 0
                         ? $proCerts->count().' professional/TESDA certification(s) alongside educational attainment'
                         : ($profile?->highest_education ?: 'Educational attainment recorded'),

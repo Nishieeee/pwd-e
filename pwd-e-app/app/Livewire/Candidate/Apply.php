@@ -279,7 +279,8 @@ class Apply extends Component
                 // REV-11: Auto-read uploaded résumé if Standard Typing profile data was skipped/empty
                 $hasTypedProfile = ! empty($profile->skills)
                     || $profile->workExperiences()->exists()
-                    || $profile->trainings()->exists();
+                    || $profile->trainings()->exists()
+                    || (\Illuminate\Support\Facades\Schema::hasTable('candidate_achievements') && $profile->achievements()->exists());
                 if (! $hasTypedProfile) {
                     app(\App\Services\Resume\ResumeParserService::class)->populateCandidateProfileFromFile(
                         $profile,

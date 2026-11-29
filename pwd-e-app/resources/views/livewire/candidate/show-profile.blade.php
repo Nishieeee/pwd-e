@@ -299,6 +299,43 @@
             </div>
         </section>
 
+        {{-- Section 3A: Achievements, Hackathons & Awards --}}
+        @php
+            $profileAchievements = $profile->relationLoaded('achievements') ? $profile->achievements : collect();
+        @endphp
+        @if($profileAchievements->isNotEmpty())
+            <section class="space-y-4 page-break-inside-avoid">
+                <h3 class="font-heading text-xs font-bold uppercase tracking-wider text-primary-dark pb-1.5 border-b border-gray-100 flex items-center gap-2">
+                    <svg class="size-4 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                    <span>{{ __('Achievements, Hackathons & Awards') }}</span>
+                </h3>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    @foreach($profileAchievements as $ach)
+                        <div class="rounded-xl border border-amber-200/80 bg-amber-50/35 p-3.5 space-y-1.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <h4 class="font-bold text-sm text-primary-dark leading-snug">{{ $ach->title }}</h4>
+                                @if($ach->year_achieved)
+                                    <span class="text-[11px] font-semibold text-amber-900 tabular-nums shrink-0">{{ $ach->year_achieved }}</span>
+                                @endif
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="inline-flex items-center rounded-full bg-white border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                                    {{ $ach->categoryLabel() }}
+                                </span>
+                                @if($ach->issuer)
+                                    <span class="text-xs font-semibold text-primary">{{ $ach->issuer }}</span>
+                                @endif
+                            </div>
+                            @if($ach->description)
+                                <p class="text-xs text-body-muted leading-relaxed">{{ $ach->description }}</p>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
         {{-- Section 3B: Trainings, Seminars & Professional Certifications (REV-13) --}}
         @php
             $proCertifications = $profile->certifications->filter(fn ($c) => ($c->category ?? 'certification') !== 'education_diploma');

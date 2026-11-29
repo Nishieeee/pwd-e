@@ -175,12 +175,35 @@
             {{-- Sort Order --}}
             <div class="md:col-span-2">
                 <select wire:model.live="sort"
+                        aria-label="{{ __('Sort candidates') }}"
                         class="w-full py-2 px-3 text-xs rounded-xl border border-primary-border bg-surface text-primary-dark focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all">
                     <option value="recent">{{ __('Recently Active') }}</option>
+                    @if($activeJobs->isNotEmpty())
+                        <option value="match_desc">{{ __('Highest Job Match %') }}</option>
+                    @endif
                     <option value="name_asc">{{ __('Name (A-Z)') }}</option>
                 </select>
             </div>
         </div>
+
+        @if($activeJobs->isNotEmpty())
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-primary-border/30">
+                <div class="flex items-center gap-2 text-xs text-primary-dark font-semibold">
+                    <svg class="size-4 text-primary shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                    </svg>
+                    <label for="talent-match-job-filter">{{ __('Evaluate Job Match Score against:') }}</label>
+                </div>
+                <select id="talent-match-job-filter"
+                        wire:model.live="matchJobFilter"
+                        class="w-full sm:w-auto sm:min-w-[260px] py-1.5 px-3 text-xs font-semibold rounded-xl border border-primary-border bg-surface text-primary-dark focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all">
+                    <option value="best">{{ __('Best Fit Across Active Postings (:count)', ['count' => $activeJobs->count()]) }}</option>
+                    @foreach($activeJobs as $activeJobOpt)
+                        <option value="{{ $activeJobOpt->id }}">{{ $activeJobOpt->title }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
 
         {{-- Selected Accommodation Tag Chips --}}
         @if(count($selectedAccommodations) > 0)
@@ -208,7 +231,7 @@
                 <span class="text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 font-bold">Tax-deductible hire</span>
             </label>
 
-            @if($search || count($selectedAccommodations) > 0 || $selectedEducation || $verifiedOnly || $sort !== 'recent')
+            @if($search || count($selectedAccommodations) > 0 || $selectedEducation || $verifiedOnly || $matchJobFilter !== 'best' || $sort !== 'recent')
                 <button type="button"
                         wire:click="resetFilters"
                         class="inline-flex items-center gap-1.5 text-xs font-semibold text-secondary hover:underline">
@@ -231,7 +254,7 @@
                 @endphp
                 <div class="rounded-2xl border border-primary-border bg-white p-5 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between space-y-4">
                     <div class="space-y-3.5">
-                        {{-- Top Bar: Avatar & Verification Badge --}}
+                        {{-- Top Bar: Avatar & Job Match Score Badge --}}
                         <div class="flex items-start justify-between gap-3">
                             <div class="flex items-center gap-3 min-w-0">
                                 @if($candidate->avatar_path)
@@ -252,7 +275,35 @@
                                     </p>
                                 </div>
                             </div>
+
+                            @if($candidate->match_score !== null)
+                                @php
+                                    $scoreVal = (int) $candidate->match_score;
+                                    $scoreClasses = $scoreVal >= 85
+                                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                        : ($scoreVal >= 70 ? 'bg-sky-50 text-[#244F73] border-[#B8D0E2]' : 'bg-amber-50 text-amber-900 border-amber-200');
+                                @endphp
+                                <div class="shrink-0 text-right">
+                                    <span class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold tabular-nums shadow-2xs {{ $scoreClasses }}">
+                                        <span>{{ $scoreVal }}% {{ __('Match') }}</span>
+                                    </span>
+                                </div>
+                            @endif
                         </div>
+
+                        @if($candidate->match_score !== null && $candidate->matched_job_title)
+                            <div class="rounded-xl border border-primary-border/60 bg-surface/70 px-3 py-2 space-y-1.5">
+                                <div class="flex items-center justify-between gap-2 text-[11px]">
+                                    <span class="text-body-muted font-medium truncate">
+                                        {{ $matchJobFilter === 'best' ? __('Best fit:') : __('Matched to:') }}
+                                        <strong class="text-primary-dark">{{ $candidate->matched_job_title }}</strong>
+                                    </span>
+                                </div>
+                                @if(!empty($candidate->match_breakdown))
+                                    <x-match-breakdown-drawer :breakdown="$candidate->match_breakdown" :buttonLabel="__('View Match Breakdown')" />
+                                @endif
+                            </div>
+                        @endif
 
                         {{-- Verified PWD Status Badge --}}
                         <div class="flex items-center gap-2">
@@ -270,6 +321,13 @@
                             @if($workCount > 0)
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary-tint text-primary-dark">
                                     {{ $workCount }} {{ Str::plural('Experience', $workCount) }}
+                                </span>
+                            @endif
+
+                            @if($candidate->relationLoaded('achievements') && $candidate->achievements->isNotEmpty())
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-200"
+                                      title="{{ $candidate->achievements->first()->title }}">
+                                    <span>&#9733; {{ $candidate->achievements->count() }} {{ Str::plural('Award', $candidate->achievements->count()) }}</span>
                                 </span>
                             @endif
 
@@ -367,7 +425,7 @@
                             </div>
                         @else
                             <button type="button"
-                                    wire:click="openInviteModal({{ $candidate->id }})"
+                                    wire:click="openInviteModal({{ $candidate->id }}, {{ $candidate->matched_job_id ?? 'null' }})"
                                     class="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-primary-dark text-xs font-bold text-white hover:bg-primary transition-colors shadow-2xs">
                                 <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                                 <span>{{ __('Invite to Apply') }}</span>

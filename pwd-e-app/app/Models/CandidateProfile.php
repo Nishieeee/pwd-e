@@ -119,6 +119,11 @@ class CandidateProfile extends Model
         return $this->hasMany(CandidateTraining::class)->orderByDesc('year_completed')->orderByDesc('id');
     }
 
+    public function achievements(): HasMany
+    {
+        return $this->hasMany(CandidateAchievement::class)->orderByDesc('year_achieved')->orderByDesc('id');
+    }
+
     public function accommodations(): BelongsToMany
     {
         return $this->belongsToMany(Accommodation::class, 'accessibility_needs')

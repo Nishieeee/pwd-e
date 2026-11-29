@@ -31,21 +31,26 @@ class ShowProfile extends Component
             abort(401);
         }
 
+        $relations = [
+            'user',
+            'education',
+            'workExperiences',
+            'trainings',
+            'certifications',
+            'accommodations',
+            'accessibilityNeeds.accommodation',
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasTable('candidate_achievements')) {
+            $relations[] = 'achievements';
+        }
+
         if ($candidateProfile && $candidateProfile->exists) {
             // Employer or Admin viewing a specific candidate's profile
             if (! $user->isEmployer() && ! $user->isAdmin() && $user->id !== $candidateProfile->user_id) {
                 abort(403, 'Unauthorized access to candidate profile.');
             }
 
-            $this->profile = $candidateProfile->load([
-                'user',
-                'education',
-                'workExperiences',
-                'trainings',
-                'certifications',
-                'accommodations',
-                'accessibilityNeeds.accommodation',
-            ]);
+            $this->profile = $candidateProfile->load($relations);
             $this->tab = 'view';
         } else {
             // Candidate viewing their own profile
@@ -54,15 +59,7 @@ class ShowProfile extends Component
             }
 
             $this->profile = $user->candidateProfile ?? CandidateProfile::firstOrCreate(['user_id' => $user->id]);
-            $this->profile->load([
-                'user',
-                'education',
-                'workExperiences',
-                'trainings',
-                'certifications',
-                'accommodations',
-                'accessibilityNeeds.accommodation',
-            ]);
+            $this->profile->load($relations);
         }
 
         $this->candidateUser = $this->profile->user;

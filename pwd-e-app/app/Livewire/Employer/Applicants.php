@@ -893,7 +893,7 @@ class Applicants extends Component
             }
         }
 
-        $query = Application::with([
+        $appRelations = [
             'candidateProfile.user',
             'candidateProfile.education',
             'candidateProfile.workExperiences',
@@ -903,7 +903,12 @@ class Applicants extends Component
             'messages',
             'workforceRecord',
             'reappliedFrom',
-        ])->whereHas('jobPosting', function ($q) use ($profile) {
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasTable('candidate_achievements')) {
+            $appRelations[] = 'candidateProfile.achievements';
+        }
+
+        $query = Application::with($appRelations)->whereHas('jobPosting', function ($q) use ($profile) {
             $q->where('employer_profile_id', $profile?->id ?? 0);
         });
 
@@ -951,18 +956,23 @@ class Applicants extends Component
 
         $applications = $query->orderByDesc('fit_score_at_apply')->get();
 
+        $viewingRelations = [
+            'candidateProfile.user',
+            'candidateProfile.education',
+            'candidateProfile.workExperiences',
+            'candidateProfile.trainings',
+            'candidateProfile.certifications',
+            'candidateProfile.accessibilityNeeds',
+            'jobPosting.accommodations',
+            'workforceRecord',
+            'reappliedFrom.workforceRecord',
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasTable('candidate_achievements')) {
+            $viewingRelations[] = 'candidateProfile.achievements';
+        }
+
         $viewing = $this->viewingApplicationId
-            ? Application::with([
-                'candidateProfile.user',
-                'candidateProfile.education',
-                'candidateProfile.workExperiences',
-                'candidateProfile.trainings',
-                'candidateProfile.certifications',
-                'candidateProfile.accessibilityNeeds',
-                'jobPosting.accommodations',
-                'workforceRecord',
-                'reappliedFrom.workforceRecord',
-            ])->whereHas('jobPosting', function ($q) use ($profile) {
+            ? Application::with($viewingRelations)->whereHas('jobPosting', function ($q) use ($profile) {
                 $q->where('employer_profile_id', $profile?->id ?? 0);
             })->find($this->viewingApplicationId)
             : null;

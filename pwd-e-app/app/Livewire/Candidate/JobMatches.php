@@ -199,7 +199,14 @@ class JobMatches extends Component
     {
         $user = Auth::user();
         $candidateProfile = $user?->candidateProfile ?? CandidateProfile::firstOrCreate(['user_id' => $user->id]);
-        $candidateProfile->loadMissing(['workExperiences', 'trainings', 'certifications', 'accessibilityNeeds']);
+        $relationsToLoad = ['workExperiences', 'trainings', 'certifications', 'accessibilityNeeds', 'jobMatches'];
+        if (\Illuminate\Support\Facades\Schema::hasTable('candidate_achievements')) {
+            $relationsToLoad[] = 'achievements';
+        }
+        $candidateProfile->loadMissing($relationsToLoad);
+
+        $scorer = app(\App\Services\Matching\ProfileMatchScorer::class);
+        $matchesByJobId = $candidateProfile->jobMatches->keyBy('job_posting_id');
 
         // Base query
         $query = JobPosting::where('status', 'published')
@@ -224,10 +231,16 @@ class JobMatches extends Component
             $query->where('work_arrangement', $this->workArrangement);
         }
 
-        $allJobs = $query->get()->map(function ($job) use ($candidateProfile) {
-            $match = $candidateProfile->jobMatches()->where('job_posting_id', $job->id)->first();
-            $job->score = $match ? (int) round($match->total_score * 100) : 90;
-            $job->accessibility_score_pct = $match ? (int) round($match->accessibility_score * 100) : 90;
+        $allJobs = $query->get()->map(function ($job) use ($candidateProfile, $matchesByJobId, $scorer) {
+            $match = $matchesByJobId->get($job->id);
+            if ($match) {
+                $job->score = (int) round($match->total_score * 100);
+                $job->accessibility_score_pct = (int) round($match->accessibility_score * 100);
+            } else {
+                $computed = $scorer->scoreModels($candidateProfile, $job, $this->selectedAccommodations);
+                $job->score = (int) round($computed['total_score'] * 100);
+                $job->accessibility_score_pct = (int) round($computed['accessibility_score'] * 100);
+            }
 
             $jobAccIds = $job->accommodations->pluck('id')->map(fn ($id) => (string) $id)->toArray();
             $totalSelected = count($this->selectedAccommodations);
@@ -262,9 +275,15 @@ class JobMatches extends Component
                 ->find($this->selectedJobId);
 
             if ($selectedJob) {
-                $match = $candidateProfile->jobMatches()->where('job_posting_id', $selectedJob->id)->first();
-                $selectedJob->score = $match ? (int) round($match->total_score * 100) : 98;
-                $selectedJob->accessibility_score_pct = $match ? (int) round($match->accessibility_score * 100) : 98;
+                $match = $matchesByJobId->get($selectedJob->id);
+                if ($match) {
+                    $selectedJob->score = (int) round($match->total_score * 100);
+                    $selectedJob->accessibility_score_pct = (int) round($match->accessibility_score * 100);
+                } else {
+                    $computed = $scorer->scoreModels($candidateProfile, $selectedJob, $this->selectedAccommodations);
+                    $selectedJob->score = (int) round($computed['total_score'] * 100);
+                    $selectedJob->accessibility_score_pct = (int) round($computed['accessibility_score'] * 100);
+                }
                 $selectedJobBreakdown = \App\Support\MatchBreakdownPresenter::build(
                     $candidateProfile,
                     $selectedJob,

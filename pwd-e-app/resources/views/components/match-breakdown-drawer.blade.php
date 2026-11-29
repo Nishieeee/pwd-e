@@ -39,7 +39,7 @@
             <div class="rounded-lg border border-[#B8D0E2] bg-white px-3 py-2.5 flex items-center justify-between">
                 <div>
                     <div class="text-[11px] font-bold uppercase tracking-wide text-[#244F73]">Skills &amp; Achievements</div>
-                    <div class="text-xs text-gray-600">Résumé, trainings &amp; credentials</div>
+                    <div class="text-xs text-gray-600">Résumé, awards, trainings &amp; credentials</div>
                 </div>
                 <span class="text-lg font-bold text-[#1A2840] tabular-nums">{{ $breakdown['skills_achievement_pct'] }}%</span>
             </div>

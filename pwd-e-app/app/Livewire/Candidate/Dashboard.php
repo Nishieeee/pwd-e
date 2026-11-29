@@ -293,14 +293,17 @@ class Dashboard extends Component
         // Get jobs with verified coverage matching candidate's required accommodations
         $candidateAccIds = $candidateProfile->accessibilityNeeds()->pluck('accommodation_id')->toArray();
 
+        $scorer = app(\App\Services\Matching\ProfileMatchScorer::class);
         $recommendedJobs = JobPosting::where('status', 'published')
             ->with(['employerProfile', 'accommodations'])
             ->whereHas('employerProfile')
             ->take(3)
             ->get()
-            ->map(function ($job) use ($candidateProfile) {
+            ->map(function ($job) use ($candidateProfile, $scorer) {
                 $match = $candidateProfile->jobMatches()->where('job_posting_id', $job->id)->first();
-                $score = $match ? (int) round($match->total_score * 100) : 90;
+                $score = $match
+                    ? (int) round($match->total_score * 100)
+                    : (int) round($scorer->scoreModels($candidateProfile, $job)['total_score'] * 100);
                 $job->fit_score = $score;
 
                 return $job;

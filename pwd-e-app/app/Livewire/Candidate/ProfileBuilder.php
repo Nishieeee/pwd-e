@@ -4,6 +4,7 @@ namespace App\Livewire\Candidate;
 
 use App\Models\AccessibilityNeed;
 use App\Models\Accommodation;
+use App\Models\CandidateAchievement;
 use App\Models\CandidateCertification;
 use App\Models\CandidateEducation;
 use App\Models\CandidateProfile;
@@ -98,6 +99,9 @@ class ProfileBuilder extends Component
 
     // Professional Certifications, TESDA NC & Eligibility (REV-13)
     public array $certificationsList = [];
+
+    // Achievements, Hackathons, CTFs & Awards
+    public array $achievements = [];
 
     public bool $hasCustomUploadedResume = false;
 
@@ -327,6 +331,30 @@ class ProfileBuilder extends Component
                     'title' => '',
                     'organizer' => '',
                     'year_completed' => '',
+                    'description' => '',
+                ],
+            ];
+        }
+
+        // Achievements, Hackathons & Awards
+        $existingAchievements = Schema::hasTable('candidate_achievements')
+            ? $profile->achievements()->get()
+            : collect();
+        if ($existingAchievements->isNotEmpty()) {
+            $this->achievements = $existingAchievements->map(fn ($ach) => [
+                'title' => trim((string) $ach->title),
+                'issuer' => trim((string) ($ach->issuer ?? '')),
+                'category' => trim((string) ($ach->category ?: CandidateAchievement::CATEGORY_COMPETITION)),
+                'year_achieved' => trim((string) ($ach->year_achieved ?? '')),
+                'description' => trim((string) ($ach->description ?? '')),
+            ])->toArray();
+        } else {
+            $this->achievements = [
+                [
+                    'title' => '',
+                    'issuer' => '',
+                    'category' => CandidateAchievement::CATEGORY_COMPETITION,
+                    'year_achieved' => '',
                     'description' => '',
                 ],
             ];
@@ -607,6 +635,33 @@ class ProfileBuilder extends Component
             $this->certificationsList = array_values($this->certificationsList);
         } elseif (isset($this->certificationsList[$index])) {
             $this->certificationsList = [['name' => '', 'issuing_organization' => '', 'year_obtained' => '', 'credential_id' => '']];
+        }
+    }
+
+    public function addAchievement(): void
+    {
+        $this->achievements[] = [
+            'title' => '',
+            'issuer' => '',
+            'category' => CandidateAchievement::CATEGORY_COMPETITION,
+            'year_achieved' => '',
+            'description' => '',
+        ];
+    }
+
+    public function removeAchievement(int $index): void
+    {
+        if (count($this->achievements) > 1 && isset($this->achievements[$index])) {
+            unset($this->achievements[$index]);
+            $this->achievements = array_values($this->achievements);
+        } elseif (isset($this->achievements[$index])) {
+            $this->achievements = [[
+                'title' => '',
+                'issuer' => '',
+                'category' => CandidateAchievement::CATEGORY_COMPETITION,
+                'year_achieved' => '',
+                'description' => '',
+            ]];
         }
     }
 
@@ -949,6 +1004,34 @@ class ProfileBuilder extends Component
         return $valid;
     }
 
+    public function getValidAchievements(): array
+    {
+        $valid = [];
+        $allowedCategories = array_keys(CandidateAchievement::categoryLabels());
+        foreach ($this->achievements as $ach) {
+            $title = trim((string) ($ach['title'] ?? ''));
+            $issuer = trim((string) ($ach['issuer'] ?? ''));
+            if ($title === '' && $issuer === '') {
+                continue;
+            }
+            $year = preg_replace('/[^0-9]/', '', (string) ($ach['year_achieved'] ?? ''));
+            $cat = (string) ($ach['category'] ?? CandidateAchievement::CATEGORY_COMPETITION);
+            if (! in_array($cat, $allowedCategories, true)) {
+                $cat = CandidateAchievement::CATEGORY_COMPETITION;
+            }
+            $valid[] = [
+                'title' => $title ?: 'Achievement / Award',
+                'issuer' => $issuer,
+                'category' => $cat,
+                'category_label' => CandidateAchievement::categoryLabels()[$cat] ?? 'Achievement / Award',
+                'year_achieved' => strlen($year) === 4 ? $year : '',
+                'description' => trim((string) ($ach['description'] ?? '')),
+            ];
+        }
+
+        return $valid;
+    }
+
     public function getEffectiveHeadline(): string
     {
         if (trim($this->headline) !== '') {
@@ -1128,6 +1211,7 @@ class ProfileBuilder extends Component
             'languages' => $languagesList,
             'summary' => trim($this->bio),
             'experiences' => $this->getValidExperiences(),
+            'achievements' => $this->getValidAchievements(),
             'education' => [
                 'level' => $this->highestEducation,
                 'institution' => trim($this->institutionName),
@@ -1385,6 +1469,45 @@ class ProfileBuilder extends Component
         }
 
         $y -= 6.0;
+
+        // ---------------------------------------------------------------------
+        // Section 3B: ACHIEVEMENTS, HACKATHONS & AWARDS
+        // ---------------------------------------------------------------------
+        if (! empty($sections['achievements'])) {
+            $ensureSpace(48.0);
+            $drawSectionHeader('Achievements, Hackathons & Awards');
+
+            foreach ($sections['achievements'] as $ach) {
+                $achDescLines = ! empty($ach['description']) ? explode("\n", wordwrap($ach['description'], 92, "\n")) : [];
+                $achBlockHeight = 28.0 + (count($achDescLines) * 12.0) + 8.0;
+                $ensureSpace($achBlockHeight);
+
+                $achTop = $y + 8.0;
+                $drawText($ach['title'] ?: 'Achievement / Award', 52.0, $y, '/F2', 9.8, '0.102 0.157 0.251');
+                if (! empty($ach['year_achieved'])) {
+                    $yrX = max(460.0, 570.0 - $approxWidth($ach['year_achieved'], 8.2));
+                    $drawText($ach['year_achieved'], $yrX, $y, '/F1', 8.2, '0.306 0.373 0.431');
+                }
+                $y -= 13.0;
+
+                $subLine = implode('  |  ', array_filter([$ach['category_label'] ?? '', $ach['issuer'] ?? '']));
+                if ($subLine !== '') {
+                    $drawText($subLine, 52.0, $y, '/F2', 8.5, '0.141 0.310 0.451');
+                    $y -= 12.0;
+                }
+
+                foreach ($achDescLines as $aLine) {
+                    $drawText(trim($aLine), 52.0, $y, '/F1', 8.4, '0.306 0.373 0.431');
+                    $y -= 12.0;
+                }
+
+                $achBottom = $y + 8.0;
+                $addOp(sprintf('0.850 0.650 0.200 RG 1.8 w 43 %.2F m 43 %.2F l S', $achTop, $achBottom));
+                $y -= 8.0;
+            }
+
+            $y -= 6.0;
+        }
 
         // ---------------------------------------------------------------------
         // Section 4: EDUCATIONAL ATTAINMENT
@@ -1752,6 +1875,21 @@ class ProfileBuilder extends Component
             }
         }
 
+        // Sync Achievements, Hackathons & Awards
+        if (Schema::hasTable('candidate_achievements')) {
+            $profile->achievements()->delete();
+            foreach ($this->getValidAchievements() as $ach) {
+                CandidateAchievement::create([
+                    'candidate_profile_id' => $profile->id,
+                    'title' => $ach['title'],
+                    'issuer' => $ach['issuer'] ?: null,
+                    'category' => $ach['category'] ?? CandidateAchievement::CATEGORY_COMPETITION,
+                    'year_achieved' => $ach['year_achieved'] ?: null,
+                    'description' => $ach['description'] ?: null,
+                ]);
+            }
+        }
+
         // Sync Education (Strictly optional certificate/institution)
         $profile->education()->delete();
         $gradYear = is_numeric($this->yearGraduated) && strlen($this->yearGraduated) === 4
@@ -1835,7 +1973,7 @@ class ProfileBuilder extends Component
 
     public function loadSampleResume(): void
     {
-        $sampleText = "Jhon Clein Pagarogan\nSoftware Engineer & Web Developer\nAddress: Purok 4, Ayala, Zamboanga City, Philippines\nEmail: pagaroganjhonclein@gmail.com\nPhone: +63 96 9468 5197\n\nProfessional Summary:\nA software engineer specializing in accessible web development, dashboard design, and inclusive user experiences.\n\nSkills:\nHTML, CSS, JavaScript, Data Entry, Customer Service, Accessibility\n\nEducation:\nTertiary (College / University)\nWestern Mindanao State University\nBachelor of Science in Computer Science\nClass of 2025\n\nWork Experience:\nSoftware Engineer Intern at AKA (2024 - Present)\nDesigned and developed ERP systems and dashboards with WCAG 2.1 AA accessibility.\n\nTrainings & Seminars:\n- DICT Digital Jobs Web Accessibility Bootcamp - DICT Region IX (2025)\n- Inclusive Workplace Readiness Seminar - DOLE / PESO (2024)\n\nCertifications:\n- Computer Systems Servicing NC II - TESDA (2024)\n\nAccommodations:\nWheelchair Ramp Access, Accessible Restroom, Screen Reader Compatibility";
+        $sampleText = "Jhon Clein Pagarogan\nSoftware Engineer & Web Developer\nAddress: Purok 4, Ayala, Zamboanga City, Philippines\nEmail: pagaroganjhonclein@gmail.com\nPhone: +63 96 9468 5197\n\nProfessional Summary:\nA software engineer specializing in accessible web development, dashboard design, and inclusive user experiences.\n\nSkills:\nHTML, CSS, JavaScript, Data Entry, Customer Service, Accessibility\n\nEducation:\nTertiary (College / University)\nWestern Mindanao State University\nBachelor of Science in Computer Science\nClass of 2025\n\nWork Experience:\nSoftware Engineer Intern at AKA (2024 - Present)\nDesigned and developed ERP systems and dashboards with WCAG 2.1 AA accessibility.\n\nAchievements & Awards:\n- 1st Place Regional Accessibility Hackathon - DICT Region IX (2025)\n- Champion Collegiate Capture the Flag (CTF) - Regional Cyber Defense (2024)\n\nTrainings & Seminars:\n- DICT Digital Jobs Web Accessibility Bootcamp - DICT Region IX (2025)\n- Inclusive Workplace Readiness Seminar - DOLE / PESO (2024)\n\nCertifications:\n- Computer Systems Servicing NC II - TESDA (2024)\n\nAccommodations:\nWheelchair Ramp Access, Accessible Restroom, Screen Reader Compatibility";
 
         $parser = app(\App\Services\Resume\ResumeParserService::class);
         $parsed = $parser->extractProfileData($sampleText, 'Sample_Resume_Jhon_Clein.pdf');
@@ -1928,6 +2066,9 @@ class ProfileBuilder extends Component
         if (! empty($parsed['certifications']) && (! $onlyFillEmpty || empty($this->getValidCertifications()))) {
             $this->certificationsList = $parsed['certifications'];
         }
+        if (! empty($parsed['achievements']) && (! $onlyFillEmpty || empty($this->getValidAchievements()))) {
+            $this->achievements = $parsed['achievements'];
+        }
         if (! empty($parsed['suggested_accommodations'])) {
             $this->selectedAccommodations = array_values(array_unique(array_merge($this->selectedAccommodations, $parsed['suggested_accommodations'])));
         }
@@ -1951,6 +2092,8 @@ class ProfileBuilder extends Component
             'trainings' => $parsed['trainings'] ?? [],
             'certifications_count' => count($parsed['certifications'] ?? []),
             'certifications' => $parsed['certifications'] ?? [],
+            'achievements_count' => count($parsed['achievements'] ?? []),
+            'achievements' => $parsed['achievements'] ?? [],
             'education' => $parsed['institution_name'] ? (($parsed['degree'] ?? '') ? "{$parsed['degree']}, {$parsed['institution_name']}" : $parsed['institution_name']) : null,
             'headline' => $parsed['headline'] ?? null,
             'contact' => array_filter([$parsed['full_name'] ?? null, $parsed['phone'] ?? null, $parsed['city'] ?? null]),
@@ -2102,6 +2245,8 @@ class ProfileBuilder extends Component
             'validExperiences' => $this->getValidExperiences(),
             'validTrainings' => $this->getValidTrainings(),
             'validCertifications' => $this->getValidCertifications(),
+            'validAchievements' => $this->getValidAchievements(),
+            'achievementCategories' => CandidateAchievement::categoryLabels(),
             'hasFslAttached' => $hasFslAttached,
             'hasPwdIdAttached' => $hasPwdIdAttached,
             'hasMedCertAttached' => $hasMedCertAttached,

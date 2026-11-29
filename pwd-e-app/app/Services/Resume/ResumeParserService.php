@@ -4,6 +4,7 @@ namespace App\Services\Resume;
 
 use App\Models\AccessibilityNeed;
 use App\Models\Accommodation;
+use App\Models\CandidateAchievement;
 use App\Models\CandidateCertification;
 use App\Models\CandidateEducation;
 use App\Models\CandidateProfile;
@@ -15,6 +16,7 @@ use App\Models\LocationCity;
 use App\Models\SkillOption;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Smalot\PdfParser\Parser as PdfParser;
 use Throwable;
@@ -138,6 +140,7 @@ class ResumeParserService
         $experiences = $this->extractExperiences($lines, $cleanText);
         $trainings = $this->extractTrainings($lines, $cleanText);
         $certifications = $this->extractCertifications($lines, $cleanText);
+        $achievements = $this->extractAchievements($lines, $cleanText);
         $languages = $this->extractLanguages($cleanText);
         $accommodations = $this->extractAccommodations($cleanText);
 
@@ -167,6 +170,7 @@ class ResumeParserService
             'experiences' => $experiences,
             'trainings' => $trainings,
             'certifications' => $certifications,
+            'achievements' => $achievements,
             'spoken_languages' => $languages,
             'suggested_accommodations' => $accommodations,
             'raw_text_length' => strlen($cleanText),
@@ -290,6 +294,19 @@ class ResumeParserService
                     'year_obtained' => $cert['year_obtained'] ?: null,
                     'issued_at' => Carbon::createFromDate(max(1970, $certYear), 1, 1),
                     'credential_id' => $cert['credential_id'] ?: null,
+                ]);
+            }
+        }
+
+        if (! empty($parsed['achievements']) && Schema::hasTable('candidate_achievements') && (! $onlyFillEmpty || $profile->achievements()->count() === 0)) {
+            foreach ($parsed['achievements'] as $ach) {
+                CandidateAchievement::create([
+                    'candidate_profile_id' => $profile->id,
+                    'title' => $ach['title'],
+                    'issuer' => $ach['issuer'] ?: null,
+                    'category' => $ach['category'] ?? CandidateAchievement::CATEGORY_COMPETITION,
+                    'year_achieved' => $ach['year_achieved'] ?: null,
+                    'description' => $ach['description'] ?: null,
                 ]);
             }
         }
@@ -851,7 +868,7 @@ class ResumeParserService
             }
 
             if ($inSection) {
-                if (preg_match('/^(education|experience|work experience|skills|certifications|licenses|eligibility|projects|awards|references|accommodations)/i', $line)) {
+                if (preg_match('/^(education|experience|work experience|skills|certifications|licenses|eligibility|projects|awards|achievements|honors|competitions|hackathons|references|accommodations)/i', $line)) {
                     break;
                 }
 
@@ -928,7 +945,7 @@ class ResumeParserService
             }
 
             if ($inSection) {
-                if (preg_match('/^(education|experience|work experience|skills|trainings|seminars|projects|awards|references|accommodations)/i', $line)) {
+                if (preg_match('/^(education|experience|work experience|skills|trainings|seminars|projects|awards|achievements|honors|competitions|hackathons|references|accommodations)/i', $line)) {
                     break;
                 }
 
@@ -960,6 +977,114 @@ class ResumeParserService
         }
 
         return array_slice($certs, 0, 10);
+    }
+
+    /**
+     * Extract Achievements, Hackathons, CTFs, Competitions & Academic/Industry Awards.
+     *
+     * @return array<int, array{title: string, issuer: string, category: string, year_achieved: string, description: string}>
+     */
+    protected function extractAchievements(array $lines, string $text): array
+    {
+        $achievements = [];
+        $seen = [];
+
+        $classifyCategory = static function (string $value): string {
+            if (preg_match('/\b(hackathon|ctf|capture the flag|competition|contest|olympiad|icpc|kaggle|datathon|1st place|2nd place|3rd place|first place|champion|finalist|runner-?up|medalist)\b/i', $value)) {
+                return CandidateAchievement::CATEGORY_COMPETITION;
+            }
+            if (preg_match('/\b(cum laude|magna cum laude|summa cum laude|dean\'?s list|scholar|scholarship|valedictorian|salutatorian|best thesis|best capstone|academic)\b/i', $value)) {
+                return CandidateAchievement::CATEGORY_ACADEMIC;
+            }
+            if (preg_match('/\b(open[\s-]?source|volunteer|community|civic|leadership)\b/i', $value)) {
+                return CandidateAchievement::CATEGORY_COMMUNITY;
+            }
+
+            return CandidateAchievement::CATEGORY_PROFESSIONAL;
+        };
+
+        $parseEntry = static function (string $raw) use ($classifyCategory): ?array {
+            $entry = trim(ltrim($raw, "-•* \t"));
+            if ($entry === '' || strlen($entry) < 4) {
+                return null;
+            }
+
+            $year = '';
+            if (preg_match('/\b(19\d{2}|20\d{2})\b/', $entry, $ym)) {
+                $year = $ym[1];
+            }
+
+            $cleaned = trim((string) preg_replace('/[\(\[]?\b(19\d{2}|20\d{2})\b[\)\]]?/', '', $entry), " \t-–,");
+            $parts = preg_split('/\s+(?:–|—|-|\||at|by|organized by|hosted by)\s+/i', $cleaned, 2);
+            $title = trim($parts[0] ?? $cleaned);
+            if ($title === '') {
+                return null;
+            }
+
+            return [
+                'title' => $title,
+                'issuer' => trim($parts[1] ?? ''),
+                'category' => $classifyCategory($entry),
+                'year_achieved' => $year,
+                'description' => '',
+            ];
+        };
+
+        // 1. Parse under Achievements / Awards / Hackathons / Competitions section header
+        $inSection = false;
+        $headers = [
+            'achievements', 'achievements & awards', 'achievements and awards',
+            'awards', 'awards & achievements', 'awards and achievements',
+            'honors & awards', 'honors and awards', 'awards & recognitions',
+            'competitions', 'competitions & awards', 'hackathons', 'hackathons & ctfs',
+            'hackathons and competitions', 'distinctions', 'accomplishments',
+        ];
+
+        foreach ($lines as $line) {
+            $cleanHeader = strtolower(trim($line, " \t\n\r\0\x0B:"));
+            if (in_array($cleanHeader, $headers, true) || preg_match('/^(achievements?|awards?|honors?|competitions?|hackathons?|distinctions?)(\s*(?:&|and|\/|,)\s*(?:achievements?|awards?|honors?|competitions?|hackathons?|ctfs?|recognitions?))*$/i', $cleanHeader)) {
+                $inSection = true;
+                continue;
+            }
+
+            if ($inSection) {
+                if (preg_match('/^(education|experience|work experience|skills|trainings|seminars|certifications|licenses|eligibility|projects|references|accommodations)/i', $line)) {
+                    $inSection = false;
+                    continue;
+                }
+
+                $parsedItem = $parseEntry($line);
+                if ($parsedItem) {
+                    $key = strtolower($parsedItem['title']);
+                    if (! isset($seen[$key])) {
+                        $seen[$key] = true;
+                        $achievements[] = $parsedItem;
+                    }
+                }
+            }
+        }
+
+        // 2. Also detect unmistakable Hackathon / CTF / Honor lines outside a dedicated header
+        foreach ($lines as $line) {
+            if (strlen($line) > 160) {
+                continue;
+            }
+            if (preg_match('/\b(hackathon|capture the flag|\bctf\b|1st place|2nd place|3rd place|grand champion|runner-?up|finalist|cum laude|magna cum laude|summa cum laude|dean\'?s list|best thesis|best capstone)\b/i', $line)) {
+                if (preg_match('/^(achievements?|awards?|honors?|competitions?|hackathons?)\s*:?$/i', trim($line))) {
+                    continue;
+                }
+                $parsedItem = $parseEntry($line);
+                if ($parsedItem) {
+                    $key = strtolower($parsedItem['title']);
+                    if (! isset($seen[$key])) {
+                        $seen[$key] = true;
+                        $achievements[] = $parsedItem;
+                    }
+                }
+            }
+        }
+
+        return array_slice($achievements, 0, 12);
     }
 
     protected function extractLanguages(string $text): array

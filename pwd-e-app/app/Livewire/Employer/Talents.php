@@ -8,9 +8,14 @@ use App\Models\JobInvitation;
 use App\Models\JobPosting;
 use App\Notifications\JobInvitationReceived;
 use App\Notifications\JobInvitationWithdrawn;
+use App\Services\Matching\ProfileMatchScorer;
+use App\Support\MatchBreakdownPresenter;
 use Illuminate\Contracts\View\View;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -29,6 +34,8 @@ class Talents extends Component
     public string $selectedEducation = '';
 
     public bool $verifiedOnly = false;
+
+    public string $matchJobFilter = 'best';
 
     public string $sort = 'recent';
 
@@ -61,6 +68,7 @@ class Talents extends Component
         'selectedAccommodations' => ['except' => []],
         'selectedEducation' => ['except' => ''],
         'verifiedOnly' => ['except' => false],
+        'matchJobFilter' => ['except' => 'best'],
         'sort' => ['except' => 'recent'],
         'page' => ['except' => 1],
     ];
@@ -113,13 +121,18 @@ class Talents extends Component
         $this->resetPage();
     }
 
-    public function resetFilters(): void
+    public function updatingMatchJobFilter(): void
     {
-        $this->reset(['search', 'selectedAccommodations', 'selectedEducation', 'verifiedOnly', 'sort']);
         $this->resetPage();
     }
 
-    public function openInviteModal(int $candidateProfileId): void
+    public function resetFilters(): void
+    {
+        $this->reset(['search', 'selectedAccommodations', 'selectedEducation', 'verifiedOnly', 'matchJobFilter', 'sort']);
+        $this->resetPage();
+    }
+
+    public function openInviteModal(int $candidateProfileId, ?int $preferredJobId = null): void
     {
         $profile = CandidateProfile::with('user')->findOrFail($candidateProfileId);
 
@@ -128,9 +141,21 @@ class Talents extends Component
         $this->invitingCandidateHeadline = $profile->headline ?? 'Candidate';
 
         $employerProfile = Auth::user()?->employerProfile;
-        $activeJob = JobPosting::where('employer_profile_id', $employerProfile?->id)
-            ->where('status', 'published')
-            ->first();
+        $targetJobId = $preferredJobId
+            ?: (is_numeric($this->matchJobFilter) ? (int) $this->matchJobFilter : null);
+
+        $activeJob = $targetJobId
+            ? JobPosting::where('employer_profile_id', $employerProfile?->id)
+                ->where('status', 'published')
+                ->where('id', $targetJobId)
+                ->first()
+            : null;
+
+        if (! $activeJob) {
+            $activeJob = JobPosting::where('employer_profile_id', $employerProfile?->id)
+                ->where('status', 'published')
+                ->first();
+        }
 
         $this->selectedJobId = $activeJob?->id;
         $this->invitationMessage = "Hello {$this->invitingCandidateName}, we were impressed by your profile and qualifications on PWD-E and would like to invite you to apply for our open position!";
@@ -264,6 +289,34 @@ class Talents extends Component
     {
         $employerProfile = Auth::user()?->employerProfile;
 
+        $activeJobs = JobPosting::where('employer_profile_id', $employerProfile?->id)
+            ->where('status', 'published')
+            ->with('accommodations')
+            ->orderBy('title')
+            ->get();
+
+        $activeJobIds = $activeJobs->pluck('id')->all();
+
+        $hasAchievementsTable = Schema::hasTable('candidate_achievements');
+        $hasTrainingsTable = Schema::hasTable('candidate_trainings');
+        $withRelations = [
+            'user',
+            'accommodations',
+            'accessibilityNeeds',
+            'workExperiences',
+            'education',
+            'certifications',
+            'jobMatches' => fn ($mq) => $mq->whereIn('job_posting_id', $activeJobIds),
+            'jobInvitations' => fn ($iq) => $iq->where('employer_profile_id', $employerProfile?->id)->where('status', 'pending')->with('jobPosting'),
+            'applications' => fn ($aq) => $aq->whereHas('jobPosting', fn ($jq) => $jq->where('employer_profile_id', $employerProfile?->id))->with('jobPosting'),
+        ];
+        if ($hasTrainingsTable) {
+            $withRelations[] = 'trainings';
+        }
+        if ($hasAchievementsTable) {
+            $withRelations[] = 'achievements';
+        }
+
         $query = CandidateProfile::query()
             ->whereHas('user', function ($uq) {
                 $uq->where('role', 'candidate');
@@ -273,19 +326,12 @@ class Talents extends Component
                     ->orWhere('visibility_settings->is_discoverable', '!=', 'false')
                     ->orWhereNull('visibility_settings->is_discoverable');
             })
-            ->with([
-                'user',
-                'accommodations',
-                'workExperiences',
-                'education',
-                'jobInvitations' => fn ($iq) => $iq->where('employer_profile_id', $employerProfile?->id)->where('status', 'pending')->with('jobPosting'),
-                'applications' => fn ($aq) => $aq->whereHas('jobPosting', fn ($jq) => $jq->where('employer_profile_id', $employerProfile?->id))->with('jobPosting'),
-            ]);
+            ->with($withRelations);
 
         if (! empty(trim($this->search))) {
             $term = trim($this->search);
             $driver = DB::connection()->getDriverName();
-            $query->where(function ($q) use ($term, $driver) {
+            $query->where(function ($q) use ($term, $driver, $hasAchievementsTable) {
                 $q->where('headline', 'like', "%{$term}%")
                     ->orWhere('bio', 'like', "%{$term}%")
                     ->orWhere('city', 'like', "%{$term}%")
@@ -296,6 +342,14 @@ class Talents extends Component
                             ->orWhere('first_name', 'like', "%{$term}%")
                             ->orWhere('last_name', 'like', "%{$term}%");
                     });
+
+                if ($hasAchievementsTable) {
+                    $q->orWhereHas('achievements', function ($aq) use ($term) {
+                        $aq->where('title', 'like', "%{$term}%")
+                            ->orWhere('issuer', 'like', "%{$term}%")
+                            ->orWhere('description', 'like', "%{$term}%");
+                    });
+                }
 
                 if ($driver === 'pgsql') {
                     $q->orWhereRaw('CAST(skills AS text) ILIKE ?', ["%{$term}%"]);
@@ -334,32 +388,110 @@ class Talents extends Component
             });
         }
 
-        if ($this->sort === 'name_asc') {
-            $query->join('users', 'candidate_profiles.user_id', '=', 'users.id')
-                ->orderBy('users.name', 'asc')
-                ->select('candidate_profiles.*');
-        } elseif ($this->sort === 'recent') {
-            $query->latest('candidate_profiles.updated_at');
-        } else {
-            $query->latest('candidate_profiles.id');
-        }
+        $scorer = app(ProfileMatchScorer::class);
+        $jobsForScoring = $this->resolveJobsForMatching($activeJobs);
 
-        $candidates = $query->paginate($this->perPage);
+        if ($this->sort === 'match_desc' && $jobsForScoring->isNotEmpty()) {
+            $allCandidates = $query->get()->map(fn (CandidateProfile $c) => $this->attachCandidateMatchData($c, $jobsForScoring, $scorer))
+                ->sortByDesc(fn (CandidateProfile $c) => $c->match_score ?? 0)
+                ->values();
+
+            $currentPage = $this->getPage();
+            $pagedItems = $allCandidates->forPage($currentPage, $this->perPage)->values();
+            $candidates = new LengthAwarePaginator(
+                $pagedItems,
+                $allCandidates->count(),
+                $this->perPage,
+                $currentPage,
+                ['path' => request()->url(), 'query' => request()->query()]
+            );
+        } else {
+            if ($this->sort === 'name_asc') {
+                $query->join('users', 'candidate_profiles.user_id', '=', 'users.id')
+                    ->orderBy('users.name', 'asc')
+                    ->select('candidate_profiles.*');
+            } elseif ($this->sort === 'recent') {
+                $query->latest('candidate_profiles.updated_at');
+            } else {
+                $query->latest('candidate_profiles.id');
+            }
+
+            $candidates = $query->paginate($this->perPage);
+            if ($jobsForScoring->isNotEmpty()) {
+                $candidates->getCollection()->transform(
+                    fn (CandidateProfile $c) => $this->attachCandidateMatchData($c, $jobsForScoring, $scorer)
+                );
+            }
+        }
 
         $accommodations = Accommodation::all()
             ->unique(fn ($item) => strtolower(trim($item->name)))
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
             ->values();
 
-        $activeJobs = JobPosting::where('employer_profile_id', $employerProfile?->id)
-            ->where('status', 'published')
-            ->orderBy('title')
-            ->get();
-
         return view('livewire.employer.talents', [
             'candidates' => $candidates,
             'accommodations' => $accommodations,
             'activeJobs' => $activeJobs,
         ]);
+    }
+
+    /**
+     * @param  Collection<int, JobPosting>  $activeJobs
+     * @return Collection<int, JobPosting>
+     */
+    private function resolveJobsForMatching(Collection $activeJobs): Collection
+    {
+        if ($this->matchJobFilter !== 'best' && is_numeric($this->matchJobFilter)) {
+            $specific = $activeJobs->where('id', (int) $this->matchJobFilter)->values();
+            if ($specific->isNotEmpty()) {
+                return $specific;
+            }
+        }
+
+        return $activeJobs;
+    }
+
+    /**
+     * @param  Collection<int, JobPosting>  $jobs
+     */
+    private function attachCandidateMatchData(CandidateProfile $candidate, Collection $jobs, ProfileMatchScorer $scorer): CandidateProfile
+    {
+        $storedByJob = $candidate->relationLoaded('jobMatches')
+            ? $candidate->jobMatches->keyBy('job_posting_id')
+            : collect();
+
+        $bestScore = -1;
+        $bestJob = null;
+
+        foreach ($jobs as $job) {
+            $stored = $storedByJob->get($job->id);
+            $pct = $stored
+                ? (int) round(((float) $stored->total_score) * 100)
+                : (int) round($scorer->scoreModels($candidate, $job)['total_score'] * 100);
+
+            if ($pct > $bestScore) {
+                $bestScore = $pct;
+                $bestJob = $job;
+            }
+        }
+
+        if ($bestJob && $bestScore >= 0) {
+            $candidate->match_score = $bestScore;
+            $candidate->matched_job_id = $bestJob->id;
+            $candidate->matched_job_title = $bestJob->title;
+            $candidate->match_breakdown = MatchBreakdownPresenter::build(
+                $candidate,
+                $bestJob,
+                (float) $bestScore
+            );
+        } else {
+            $candidate->match_score = null;
+            $candidate->matched_job_id = null;
+            $candidate->matched_job_title = null;
+            $candidate->match_breakdown = null;
+        }
+
+        return $candidate;
     }
 }
