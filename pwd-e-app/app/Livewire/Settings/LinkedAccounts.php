@@ -5,7 +5,6 @@ namespace App\Livewire\Settings;
 use App\Models\AccountLink;
 use App\Models\User;
 use Flux\Flux;
-use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -135,9 +134,11 @@ class LinkedAccounts extends Component
         Flux::toast(variant: 'success', text: $this->statusMessage);
     }
 
-    public function render(): View
+    public function render()
     {
         $user = Auth::user();
+        $layout = $user?->isEmployer() ? 'layouts.employer' : ($user?->isCandidate() ? 'layouts.candidate' : ($user?->isAdmin() ? 'layouts.admin' : 'layouts.app'));
+
         $links = $user->role === 'employer'
             ? $user->employerAccountLinks()->with('candidateUser.candidateProfile')->latest()->get()
             : $user->candidateAccountLinks()->with('employerUser.employerProfile')->latest()->get();
@@ -146,6 +147,6 @@ class LinkedAccounts extends Component
             'user' => $user,
             'links' => $links,
             'targetRoleLabel' => $user->role === 'employer' ? __('PWD Candidate') : __('Employer Company'),
-        ]);
+        ])->layout($layout);
     }
 }

@@ -37,6 +37,8 @@ class CreateNewUser implements CreatesNewUsers
             $rules['disability_types'] = ['required_without:disability_type', 'array', 'min:1'];
             $rules['disability_types.*'] = ['string', 'max:100'];
             $rules['disability_type'] = ['required_without:disability_types', 'string', 'max:255'];
+            $rules['pwd_document_types'] = ['required_with:_credential_multiselect', 'nullable', 'array', 'min:1'];
+            $rules['pwd_document_types.*'] = ['string', 'in:pwd_id,medical_certificate'];
             $rules['pwd_document_type'] = ['nullable', 'string', 'in:pwd_id,medical_certificate,both'];
             $rules['pwd_id_number'] = ['required', 'string', 'max:50'];
             $rules['medical_certificate_number'] = ['nullable', 'string', 'max:50'];
@@ -80,7 +82,19 @@ class CreateNewUser implements CreatesNewUsers
 
         return DB::transaction(function () use ($input, $role, $request) {
             $isCandidate = $role === 'candidate';
-            $pwdDocType = $isCandidate ? ($input['pwd_document_type'] ?? 'pwd_id') : 'pwd_id';
+            $pwdDocType = 'pwd_id';
+            if ($isCandidate) {
+                $selectedTypes = ! empty($input['pwd_document_types']) && is_array($input['pwd_document_types'])
+                    ? array_values(array_unique($input['pwd_document_types']))
+                    : [];
+                if (! empty($selectedTypes)) {
+                    $hasPwd = in_array('pwd_id', $selectedTypes, true);
+                    $hasMed = in_array('medical_certificate', $selectedTypes, true);
+                    $pwdDocType = ($hasPwd && $hasMed) ? 'both' : ($hasMed ? 'medical_certificate' : 'pwd_id');
+                } elseif (! empty($input['pwd_document_type'])) {
+                    $pwdDocType = $input['pwd_document_type'];
+                }
+            }
 
             $pwdIdUpload = $request->file('pwd_id_file')
                 ?? (($input['pwd_id_file'] ?? null) instanceof \Illuminate\Http\UploadedFile ? $input['pwd_id_file'] : null);

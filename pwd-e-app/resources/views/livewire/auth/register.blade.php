@@ -14,6 +14,13 @@
             }
         }
         $oldDisabilities = old('disability_types', old('disability_type') ? [old('disability_type')] : []);
+        $oldDocTypes = old('pwd_document_types');
+        if (! is_array($oldDocTypes)) {
+            $legacyDocType = old('pwd_document_type', 'pwd_id');
+            $oldDocTypes = $legacyDocType === 'both'
+                ? ['pwd_id', 'medical_certificate']
+                : ($legacyDocType === 'medical_certificate' ? ['medical_certificate'] : ['pwd_id']);
+        }
         $phoneCountryCodes = [
             '+63' => 'PH +63',
             '+1' => 'US/CA +1',
@@ -64,10 +71,18 @@
         <div class="flex flex-col-reverse items-stretch overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgba(26,40,64,0.06)] md:grid md:grid-cols-2"
              x-data="{
                  role: '{{ old('role', 'candidate') }}',
-                 step: {{ old('role', 'candidate') === 'employer' ? ($errors->hasAny(['company_name', 'company_type', 'company_type_other', 'industry', 'industry_other', 'first_name', 'middle_name', 'last_name', 'email', 'phone', 'password']) ? 0 : ($errors->hasAny(['is_branch_office', 'branch_name', 'street_address', 'country', 'province', 'city', 'barangay', 'zip_code', 'headquarters_name', 'hq_street_address', 'hq_country', 'hq_province', 'hq_city', 'hq_barangay', 'hq_zip_code', 'terms']) ? 1 : 0)) : ($errors->hasAny(['first_name', 'middle_name', 'last_name', 'email', 'phone', 'password']) ? 0 : ($errors->hasAny(['date_of_birth']) ? 1 : ($errors->hasAny(['disability_type', 'disability_types', 'pwd_document_type', 'pwd_id_number', 'medical_certificate_number', 'pwd_id_file', 'medical_certificate_file', 'consent', 'terms']) ? 2 : 0))) }},
+                 step: {{ old('role', 'candidate') === 'employer' ? ($errors->hasAny(['company_name', 'company_type', 'company_type_other', 'industry', 'industry_other', 'first_name', 'middle_name', 'last_name', 'email', 'phone', 'password']) ? 0 : ($errors->hasAny(['is_branch_office', 'branch_name', 'street_address', 'country', 'province', 'city', 'barangay', 'zip_code', 'headquarters_name', 'hq_street_address', 'hq_country', 'hq_province', 'hq_city', 'hq_barangay', 'hq_zip_code', 'terms']) ? 1 : 0)) : ($errors->hasAny(['first_name', 'middle_name', 'last_name', 'email', 'phone', 'password']) ? 0 : ($errors->hasAny(['date_of_birth']) ? 1 : ($errors->hasAny(['disability_type', 'disability_types', 'pwd_document_types', 'pwd_document_type', 'pwd_id_number', 'medical_certificate_number', 'pwd_id_file', 'medical_certificate_file', 'consent', 'terms']) ? 2 : 0))) }},
                  candidateSteps: 3,
                  employerSteps: 2,
-                 candidateDocType: '{{ old('pwd_document_type', 'pwd_id') }}',
+                 selectedCredentials: @js(array_values((array) $oldDocTypes)),
+                 resolvedDocType() {
+                     const hasPwd = Array.isArray(this.selectedCredentials) && this.selectedCredentials.includes('pwd_id');
+                     const hasMed = Array.isArray(this.selectedCredentials) && this.selectedCredentials.includes('medical_certificate');
+                     if (hasPwd && hasMed) return 'both';
+                     if (hasMed) return 'medical_certificate';
+                     if (hasPwd) return 'pwd_id';
+                     return '';
+                 },
                  employerCompanyType: '{{ old('company_type', '') }}',
                  employerIndustry: '{{ old('industry', '') }}',
                  employerIsBranch: {{ old('is_branch_office') ? 'true' : 'false' }},
@@ -142,6 +157,7 @@
                          }
                          if (this.step === 2) {
                              return this.hasCheckedDisability() &&
+                                    this.resolvedDocType() !== '' &&
                                     this.val('pwd_id_number') !== '' &&
                                     this.checked('candidate_consent') &&
                                     this.checked('candidate_terms');
@@ -985,56 +1001,68 @@
                         </div>
 
                         <div>
-                            <label class="mb-2 block text-sm font-semibold text-primary-dark">Qualification Credential <span class="text-[#B3261E]">*</span></label>
-                            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                                <label class="flex items-start gap-2.5 rounded-xl border p-3 cursor-pointer transition-all"
-                                       :class="candidateDocType === 'pwd_id' ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-[#CBD5E1] hover:bg-slate-50'">
-                                    <input type="radio" name="pwd_document_type" value="pwd_id" x-model="candidateDocType" @change="$nextTick(() => updateState())" class="mt-0.5 text-primary focus:ring-primary h-4 w-4 shrink-0">
+                            <div class="mb-2 flex items-center justify-between gap-2">
+                                <label class="block text-sm font-semibold text-primary-dark">
+                                    Qualification Credential(s) <span class="text-[#B3261E]">*</span>
+                                </label>
+                                <span class="text-xs font-medium text-body-muted">Select one or both</span>
+                            </div>
+                            <input type="hidden" name="_credential_multiselect" value="1" :disabled="role !== 'candidate'">
+                            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2" role="group" aria-label="Qualification credentials">
+                                <label class="flex items-start gap-2.5 rounded-xl border p-3.5 cursor-pointer transition-all"
+                                       :class="selectedCredentials.includes('pwd_id') ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-[#CBD5E1] hover:bg-slate-50'">
+                                    <input type="checkbox"
+                                           name="pwd_document_types[]"
+                                           value="pwd_id"
+                                           x-model="selectedCredentials"
+                                           @change="$nextTick(() => updateState())"
+                                           class="mt-0.5 rounded border-[#CBD5E1] text-primary focus:ring-primary h-4 w-4 shrink-0">
                                     <div>
                                         <p class="text-xs font-bold text-primary-dark">Government PWD ID</p>
                                         <p class="text-[11px] text-body-muted">Official LGU PDAO / CSWDO card</p>
                                     </div>
                                 </label>
-                                <label class="flex items-start gap-2.5 rounded-xl border p-3 cursor-pointer transition-all"
-                                       :class="candidateDocType === 'medical_certificate' ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-[#CBD5E1] hover:bg-slate-50'">
-                                    <input type="radio" name="pwd_document_type" value="medical_certificate" x-model="candidateDocType" @change="$nextTick(() => updateState())" class="mt-0.5 text-primary focus:ring-primary h-4 w-4 shrink-0">
+                                <label class="flex items-start gap-2.5 rounded-xl border p-3.5 cursor-pointer transition-all"
+                                       :class="selectedCredentials.includes('medical_certificate') ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-[#CBD5E1] hover:bg-slate-50'">
+                                    <input type="checkbox"
+                                           name="pwd_document_types[]"
+                                           value="medical_certificate"
+                                           x-model="selectedCredentials"
+                                           @change="$nextTick(() => updateState())"
+                                           class="mt-0.5 rounded border-[#CBD5E1] text-primary focus:ring-primary h-4 w-4 shrink-0">
                                     <div>
-                                        <p class="text-xs font-bold text-primary-dark">Clinical Medical Cert</p>
+                                        <p class="text-xs font-bold text-primary-dark">Clinical Medical Certificate</p>
                                         <p class="text-[11px] text-body-muted">Fit-to-Work / Medical diagnosis</p>
                                     </div>
                                 </label>
-                                <label class="flex items-start gap-2.5 rounded-xl border p-3 cursor-pointer transition-all"
-                                       :class="candidateDocType === 'both' ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-[#CBD5E1] hover:bg-slate-50'">
-                                    <input type="radio" name="pwd_document_type" value="both" x-model="candidateDocType" @change="$nextTick(() => updateState())" class="mt-0.5 text-primary focus:ring-primary h-4 w-4 shrink-0">
-                                    <div>
-                                        <p class="text-xs font-bold text-primary-dark">Both PWD ID &amp; Med Cert</p>
-                                        <p class="text-[11px] text-body-muted">Upload both ID card &amp; medical cert</p>
-                                    </div>
-                                </label>
                             </div>
+                            <p x-show="selectedCredentials.length === 0" x-cloak class="mt-1.5 text-xs font-medium text-[#B3261E]">
+                                Please select at least one credential (Government PWD ID and/or Clinical Medical Certificate).
+                            </p>
+                            @error('pwd_document_types')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
                             @error('pwd_document_type')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
                         </div>
 
-                        <div class="space-y-2">
-                            <div class="grid grid-cols-1 gap-3" :class="candidateDocType === 'both' ? 'sm:grid-cols-2' : ''">
+                        <div x-show="resolvedDocType() !== ''" class="space-y-2">
+                            <div class="grid grid-cols-1 gap-3" :class="resolvedDocType() === 'both' ? 'sm:grid-cols-2' : ''">
                                 <div class="flex flex-col">
                                     <label for="pwd_id_number" class="mb-1.5 block text-sm font-semibold text-primary-dark">
-                                        <span x-text="candidateDocType === 'medical_certificate' ? 'Medical Certificate / PRC License Ref. No.' : 'PWD ID Card Number'">PWD ID or Medical Certificate Number</span> <span class="text-[#B3261E]">*</span>
+                                        <span x-text="resolvedDocType() === 'medical_certificate' ? 'Medical Certificate / PRC License Ref. No.' : 'PWD ID Card Number'">PWD ID or Medical Certificate Number</span> <span class="text-[#B3261E]">*</span>
                                     </label>
                                     <div class="relative mt-auto">
                                         <input id="pwd_id_number" name="pwd_id_number" type="text" value="{{ old('pwd_id_number') }}" :required="role === 'candidate'" @input="updateState()"
-                                               :placeholder="candidateDocType === 'medical_certificate' ? 'e.g. MED-2026-001 / PRC-123456' : 'e.g. 12-3456-7890'"
+                                               :placeholder="resolvedDocType() === 'medical_certificate' ? 'e.g. MED-2026-001 / PRC-123456' : 'e.g. 12-3456-7890'"
                                                class="h-12 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-9 text-base text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
                                     </div>
                                     @error('pwd_id_number')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
                                 </div>
 
-                                <div x-show="candidateDocType === 'both'" x-cloak class="flex flex-col">
+                                <div x-show="resolvedDocType() === 'both'" x-cloak class="flex flex-col">
                                     <label for="medical_certificate_number" class="mb-1.5 block text-sm font-semibold text-primary-dark">
                                         Med Cert / PRC Ref. No. <span class="text-xs font-normal text-body-muted">(Optional)</span>
                                     </label>
                                     <div class="relative mt-auto">
-                                        <input id="medical_certificate_number" name="medical_certificate_number" type="text" value="{{ old('medical_certificate_number') }}" :disabled="role !== 'candidate' || candidateDocType !== 'both'"
+                                        <input id="medical_certificate_number" name="medical_certificate_number" type="text" value="{{ old('medical_certificate_number') }}" :disabled="role !== 'candidate' || resolvedDocType() !== 'both'"
                                                placeholder="e.g. MED-2026-001 / PRC-123456"
                                                class="h-12 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-9 text-base text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
                                     </div>
@@ -1042,39 +1070,39 @@
                                 </div>
                             </div>
 
-                            <p class="text-xs text-body-muted" x-show="candidateDocType === 'medical_certificate'">
+                            <p class="text-xs text-body-muted" x-show="resolvedDocType() === 'medical_certificate'">
                                 <strong>PESO Qualification Note:</strong> A Clinical Medical Certificate qualifies you for immediate job application. You may upload an official PWD ID card later for employer R.A. 10524 tax credits.
                             </p>
-                            <p class="text-xs text-body-muted" x-show="candidateDocType === 'pwd_id'">
+                            <p class="text-xs text-body-muted" x-show="resolvedDocType() === 'pwd_id'">
                                 <strong>Tax Compliance Note:</strong> Your official PWD ID validates qualification and enables participating employers to claim statutory R.A. 10524 gross wage tax deductions.
                             </p>
-                            <p class="text-xs text-body-muted" x-show="candidateDocType === 'both'" x-cloak>
+                            <p class="text-xs text-body-muted" x-show="resolvedDocType() === 'both'" x-cloak>
                                 <strong>Complete Credential Note:</strong> Submitting both your official PWD ID and Clinical Medical Certificate provides immediate occupational fitness clearance and full R.A. 10524 employer tax credit eligibility.
                             </p>
                         </div>
 
-                        <div class="grid grid-cols-1 gap-3" :class="candidateDocType === 'both' ? 'sm:grid-cols-2' : ''">
-                            <div x-show="candidateDocType === 'pwd_id' || candidateDocType === 'both'"
+                        <div x-show="resolvedDocType() !== ''" class="grid grid-cols-1 gap-3" :class="resolvedDocType() === 'both' ? 'sm:grid-cols-2' : ''">
+                            <div x-show="selectedCredentials.includes('pwd_id')"
                                  class="flex flex-col rounded-xl border border-[#CBD5E1] bg-slate-50/70 p-3.5">
                                 <label for="pwd_id_file" class="mb-2 block text-sm font-semibold leading-snug text-primary-dark">
                                     Upload PWD ID Card
                                     <span class="mt-0.5 block text-xs font-normal text-body-muted">Photo or PDF (max 5 MB)</span>
                                 </label>
                                 <div class="mt-auto pt-1">
-                                    <input id="pwd_id_file" name="pwd_id_file" type="file" accept=".jpg,.jpeg,.png,.pdf" :disabled="role !== 'candidate' || candidateDocType === 'medical_certificate'"
+                                    <input id="pwd_id_file" name="pwd_id_file" type="file" accept=".jpg,.jpeg,.png,.pdf" :disabled="role !== 'candidate' || !selectedCredentials.includes('pwd_id')"
                                            class="block w-full text-xs text-body-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-primary file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-primary-dark">
                                 </div>
                                 @error('pwd_id_file')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
                             </div>
 
-                            <div x-show="candidateDocType === 'medical_certificate' || candidateDocType === 'both'" x-cloak
+                            <div x-show="selectedCredentials.includes('medical_certificate')" x-cloak
                                  class="flex flex-col rounded-xl border border-[#CBD5E1] bg-slate-50/70 p-3.5">
                                 <label for="medical_certificate_file" class="mb-2 block text-sm font-semibold leading-snug text-primary-dark">
                                     Upload Medical Certificate
                                     <span class="mt-0.5 block text-xs font-normal text-body-muted">Photo or PDF (max 5 MB)</span>
                                 </label>
                                 <div class="mt-auto pt-1">
-                                    <input id="medical_certificate_file" name="medical_certificate_file" type="file" accept=".jpg,.jpeg,.png,.pdf" :disabled="role !== 'candidate' || candidateDocType === 'pwd_id'"
+                                    <input id="medical_certificate_file" name="medical_certificate_file" type="file" accept=".jpg,.jpeg,.png,.pdf" :disabled="role !== 'candidate' || !selectedCredentials.includes('medical_certificate')"
                                            class="block w-full text-xs text-body-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-primary file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-primary-dark">
                                 </div>
                                 @error('medical_certificate_file')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror

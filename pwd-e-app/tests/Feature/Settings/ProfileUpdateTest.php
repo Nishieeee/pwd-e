@@ -17,6 +17,34 @@ test('profile page is displayed with role layout for admin', function () {
         ->assertSee('Platform Administrator');
 });
 
+test('all settings subpages render inside role-specific portal layout with accessibility bar', function () {
+    foreach (['employer', 'candidate'] as $role) {
+        Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
+    }
+
+    $employer = User::factory()->create(['role' => 'employer', 'status' => 'active', 'verified_at' => now()]);
+    $employer->assignRole('employer');
+
+    foreach (['/settings/profile', '/settings/linked-accounts', '/settings/security', '/settings/appearance'] as $uri) {
+        $this->actingAs($employer)
+            ->get($uri)
+            ->assertOk()
+            ->assertSee('Employer portal')
+            ->assertSee('Account Settings')
+            ->assertSee('Dyslexia-friendly font');
+    }
+
+    $candidate = User::factory()->create(['role' => 'candidate', 'status' => 'active', 'verified_at' => now()]);
+    $candidate->assignRole('candidate');
+
+    $this->actingAs($candidate)
+        ->get('/settings/linked-accounts')
+        ->assertOk()
+        ->assertSee('Candidate portal')
+        ->assertSee('Account Settings')
+        ->assertSee('Dyslexia-friendly font');
+});
+
 test('profile information can be updated', function () {
     $user = User::factory()->create();
 

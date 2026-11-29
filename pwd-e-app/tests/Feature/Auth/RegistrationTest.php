@@ -23,13 +23,15 @@ test('registration screen can be rendered', function () {
         ->assertSee('id="employer_terms"', false)
         ->assertSee('id="disability-multiselect-trigger"', false)
         ->assertSee('aria-multiselectable="true"', false)
-        ->assertSee('value="both"', false)
+        ->assertSee('name="pwd_document_types[]"', false)
+        ->assertDontSee('type="radio" name="pwd_document_type"', false)
+        ->assertDontSee('Both PWD ID &amp; Med Cert', false)
         ->assertSee('name="pwd_id_file"', false)
         ->assertSee('name="medical_certificate_file"', false)
         ->assertDontSee("this.closest('form').submit()", false);
 });
 
-test('candidate turning 18 today can register with both pwd id and medical certificate files', function () {
+test('candidate turning 18 today can register by multi-selecting both pwd id and medical certificate checkboxes', function () {
     \Illuminate\Support\Facades\Storage::fake('private');
 
     $pwdFile = \Illuminate\Http\UploadedFile::fake()->create('pwd_id.pdf', 300, 'application/pdf');
@@ -44,7 +46,7 @@ test('candidate turning 18 today can register with both pwd id and medical certi
         'password_confirmation' => 'password123',
         'date_of_birth' => now()->subYears(18)->toDateString(),
         'disability_type' => 'Hearing',
-        'pwd_document_type' => 'both',
+        'pwd_document_types' => ['pwd_id', 'medical_certificate'],
         'pwd_id_number' => 'PWD-NCR-2026-555',
         'medical_certificate_number' => 'MED-PRC-2026-777',
         'pwd_id_file' => $pwdFile,
@@ -72,6 +74,44 @@ test('candidate turning 18 today can register with both pwd id and medical certi
         ->and($vr->type)->toBe('both')
         ->and($vr->document_path)->toBe($user->pwd_id_path)
         ->and($vr->secondary_document_path)->toBe($user->medical_certificate_path);
+});
+
+test('candidate multi-select credential checkboxes resolve single selection and require at least one choice', function () {
+    $this->post(route('register.store'), [
+        'role' => 'candidate',
+        'first_name' => 'Noel',
+        'last_name' => 'Cruz',
+        'email' => 'noel.none@example.com',
+        'password' => 'password123',
+        'password_confirmation' => 'password123',
+        'date_of_birth' => now()->subYears(24)->toDateString(),
+        'disability_types' => ['Visual'],
+        '_credential_multiselect' => '1',
+        'pwd_id_number' => 'MED-999',
+        'consent' => '1',
+        'terms' => '1',
+    ])->assertSessionHasErrors(['pwd_document_types']);
+
+    $this->post(route('register.store'), [
+        'role' => 'candidate',
+        'first_name' => 'Noel',
+        'last_name' => 'Cruz',
+        'email' => 'noel.med@example.com',
+        'password' => 'password123',
+        'password_confirmation' => 'password123',
+        'date_of_birth' => now()->subYears(24)->toDateString(),
+        'disability_types' => ['Visual'],
+        '_credential_multiselect' => '1',
+        'pwd_document_types' => ['medical_certificate'],
+        'pwd_id_number' => 'MED-2026-444',
+        'consent' => '1',
+        'terms' => '1',
+    ])->assertSessionHasNoErrors();
+
+    $user = User::where('email', 'noel.med@example.com')->first();
+    expect($user)->not->toBeNull()
+        ->and($user->pwd_document_type)->toBe('medical_certificate')
+        ->and($user->medical_certificate_number)->toBe('MED-2026-444');
 });
 
 test('candidate can register with pwd id and creates profile', function () {
