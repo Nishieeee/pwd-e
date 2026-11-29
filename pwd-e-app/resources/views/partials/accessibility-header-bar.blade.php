@@ -1,14 +1,14 @@
 {{-- Shared Top Accessibility & Profile Controls Bar (Employer, Candidate, Admin Portals) --}}
-<header class="a11y-utility-bar bg-[#F8FAFC] border-b border-gray-200 px-[14px] sm:px-[18px] lg:px-[22px] py-[7px] flex flex-wrap lg:flex-nowrap items-center justify-between gap-y-[6px] gap-x-[10px] sticky top-0 z-30 shadow-xs min-w-0" role="region" aria-label="Accessibility settings and profile controls">
+<header class="a11y-utility-bar bg-[#F8FAFC] border-b border-gray-200 px-[14px] sm:px-[18px] lg:px-[22px] py-[7px] flex flex-wrap items-center justify-between gap-y-[6px] gap-x-[12px] sticky top-0 z-30 shadow-xs" role="region" aria-label="Accessibility settings and profile controls">
     <!-- Left: Accessibility Tools -->
-    <div class="flex items-center flex-wrap lg:flex-nowrap gap-[6px] text-[12px] leading-[16px] text-gray-700 min-w-0">
+    <div class="flex items-center flex-wrap gap-[6px] text-[12px] leading-[16px] text-gray-700">
         <div class="flex items-center gap-[5px] font-semibold text-[#1A2840] mr-[2px] shrink-0" title="Accessibility controls">
             <svg class="w-[17px] h-[17px] text-[#244F73] shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="10"/>
                 <circle cx="12" cy="7.25" r="1.35" fill="currentColor" stroke="none"/>
                 <path stroke-linecap="round" stroke-linejoin="round" d="M7.25 10.5l4.75 1 4.75-1M12 11.5v3.25m0 0l-2.6 3.75m2.6-3.75l2.6 3.75"/>
             </svg>
-            <span class="hidden xl:inline whitespace-nowrap">Accessibility</span>
+            <span class="hidden 2xl:inline whitespace-nowrap">Accessibility</span>
         </div>
 
         <!-- Contrast Level Controls -->
@@ -56,8 +56,8 @@
     </div>
 
     <!-- Right: Role Switcher, Settings, Notifications, Logout -->
-    <div class="flex items-center gap-[6px] sm:gap-[8px] text-[12px] leading-[16px] font-medium text-gray-700 shrink-0 ml-auto whitespace-nowrap">
-        <div class="hidden lg:block h-[18px] w-px bg-gray-200 mr-[2px]" aria-hidden="true"></div>
+    <div class="flex items-center flex-wrap gap-[6px] sm:gap-[8px] text-[12px] leading-[16px] font-medium text-gray-700 shrink-0 ml-auto whitespace-nowrap">
+        <div class="hidden xl:block h-[18px] w-px bg-gray-200 mr-[2px]" aria-hidden="true"></div>
 
         @if (auth()->check() && ! auth()->user()->isAdmin())
             <livewire:role-switcher />

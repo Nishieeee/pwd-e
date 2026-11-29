@@ -73,8 +73,8 @@ Route::middleware(['auth', 'account.verified', 'role:candidate'])->group(functio
 
 Route::middleware(['auth', 'account.verified', 'role:employer'])->prefix('employer')->name('employer.')->group(function () {
     Route::get('/jobs', Index::class)->name('jobs.index');
-    Route::get('/jobs/create', Create::class)->middleware('employer.permit')->name('jobs.create');
-    Route::get('/jobs/{job}/edit', Edit::class)->middleware('employer.permit')->name('jobs.edit');
+    Route::get('/jobs/create', Create::class)->name('jobs.create');
+    Route::get('/jobs/{job}/edit', Edit::class)->name('jobs.edit');
     Route::get('/jobs/{job}/applicants', Applicants::class)->name('jobs.applicants');
     Route::get('/talents', Talents::class)->name('talents');
     Route::get('/applicants/{application}/document/{type}', [ApplicantDocumentController::class, 'show'])->name('applicants.document');

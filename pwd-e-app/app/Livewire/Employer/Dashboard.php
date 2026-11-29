@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Employer;
 
+use App\Livewire\Employer\Concerns\HandlesFilledJobClosePrompt;
 use App\Models\Application;
 use App\Models\JobPosting;
 use App\Models\WorkforceRecord;
@@ -16,6 +17,8 @@ use Livewire\Component;
 #[Layout('layouts.employer')]
 class Dashboard extends Component
 {
+    use HandlesFilledJobClosePrompt;
+
     public ?int $viewingApplicationId = null;
 
     public bool $showInterviewModal = false;
@@ -53,6 +56,7 @@ class Dashboard extends Component
 
         $this->hireStartDate = now()->format('Y-m-d');
         $this->interviewDate = now()->addDays(2)->format('Y-m-d');
+        $this->checkPendingFilledJobPrompt();
     }
 
     public function viewDetails(int $applicationId): void
@@ -216,6 +220,13 @@ class Dashboard extends Component
                 'annual_wage' => $wage,
             ]
         );
+
+        if ($app->jobPosting && $app->jobPosting->status === 'published') {
+            $this->promptCloseJobId = $app->jobPosting->id;
+            $this->promptCloseJobTitle = $app->jobPosting->title;
+            $this->hiredCandidateName = $app->candidateProfile?->user?->name ?? 'Candidate';
+            $this->showCloseJobPromptModal = true;
+        }
 
         Flux::toast(variant: 'success', text: __('Marked as hired; workforce record created with RA 10524 tax incentive.'));
     }

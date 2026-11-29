@@ -68,10 +68,32 @@ class ResumeParserService
                 return $text;
             }
         } catch (Throwable) {
-            // Fallback to raw stream extraction if Smalot encounters uncompressed streams
+            // Fallback to stream extraction below
         }
 
         $content = @file_get_contents($filePath) ?: '';
+        $chunks = [];
+
+        if (preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $content, $streams)) {
+            foreach ($streams[1] as $rawStream) {
+                $decoded = @gzuncompress($rawStream) ?: (@gzinflate($rawStream) ?: $rawStream);
+                if (preg_match_all('/\((.*?)\)\s*Tj/s', $decoded, $tj)) {
+                    $chunks[] = implode(' ', $tj[1]);
+                }
+                if (preg_match_all('/\[(.*?)\]\s*TJ/s', $decoded, $tjArr)) {
+                    foreach ($tjArr[1] as $arrItem) {
+                        if (preg_match_all('/\((.*?)\)/s', $arrItem, $sub)) {
+                            $chunks[] = implode('', $sub[1]);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (! empty($chunks)) {
+            return implode("\n", $chunks);
+        }
+
         if (preg_match_all('/\((.*?)\)\s*Tj/s', $content, $matches)) {
             return implode(' ', $matches[1]);
         }
@@ -101,13 +123,14 @@ class ResumeParserService
      */
     public function extractProfileData(string $text, string $filename = ''): array
     {
-        $cleanText = str_replace(["\r\n", "\r"], "\n", $text);
+        $cleanText = str_replace(["\r\n", "\r", "\xC2\xA0"], ["\n", "\n", ' '], $text);
+        $cleanText = (string) preg_replace('/[ \t]+/', ' ', $cleanText);
         $lines = array_values(array_filter(array_map('trim', explode("\n", $cleanText))));
 
         $email = $this->extractEmail($cleanText);
         $phone = $this->extractPhone($cleanText);
         $nameParts = $this->extractName($lines, $email);
-        $location = $this->extractLocation($cleanText);
+        $location = $this->extractLocation($cleanText, $lines);
         $headline = $this->extractHeadline($lines, $cleanText);
         $bio = $this->extractBio($lines, $cleanText);
         $skills = $this->extractSkills($cleanText);
@@ -126,7 +149,9 @@ class ResumeParserService
             'full_name' => $nameParts['full_name'] ?? '',
             'email' => $email,
             'phone' => $phone,
+            'address' => $location['address'] ?? '',
             'country' => $location['country'] ?? 'Philippines',
+            'province' => $location['province'] ?? '',
             'city' => $location['city'] ?? '',
             'barangay' => $location['barangay'] ?? '',
             'location_city_id' => $location['location_city_id'] ?? null,
@@ -224,16 +249,18 @@ class ResumeParserService
         if (! empty($parsed['experiences']) && (! $onlyFillEmpty || $profile->workExperiences()->count() === 0)) {
             foreach ($parsed['experiences'] as $exp) {
                 $startYear = ! empty($exp['start_year']) && is_numeric($exp['start_year']) ? (int) $exp['start_year'] : (int) date('Y');
+                $startMonth = ! empty($exp['start_month']) && (int) $exp['start_month'] >= 1 && (int) $exp['start_month'] <= 12 ? (int) $exp['start_month'] : 1;
                 $isCurrent = ! empty($exp['is_current']);
                 $endYear = ! $isCurrent && ! empty($exp['end_year']) && is_numeric($exp['end_year']) ? (int) $exp['end_year'] : null;
+                $endMonth = ! $isCurrent && ! empty($exp['end_month']) && (int) $exp['end_month'] >= 1 && (int) $exp['end_month'] <= 12 ? (int) $exp['end_month'] : 1;
 
                 CandidateWorkExperience::create([
                     'candidate_profile_id' => $profile->id,
                     'job_title' => $exp['job_title'] ?: 'Professional Role',
                     'company_name' => $exp['company_name'] ?: 'Employer',
                     'location' => $exp['location'] ?? ($profile->city ?: 'Philippines'),
-                    'start_date' => Carbon::createFromDate(max(1970, $startYear), 1, 1),
-                    'end_date' => $endYear ? Carbon::createFromDate(max(1970, $endYear), 1, 1) : null,
+                    'start_date' => Carbon::createFromDate(max(1970, $startYear), $startMonth, 1),
+                    'end_date' => $endYear ? Carbon::createFromDate(max(1970, $endYear), $endMonth, 1) : null,
                     'is_current' => $isCurrent,
                     'description' => $exp['description'] ?? null,
                 ]);
@@ -387,10 +414,12 @@ class ResumeParserService
         return ['first_name' => '', 'middle_name' => '', 'last_name' => '', 'full_name' => ''];
     }
 
-    protected function extractLocation(string $text): array
+    protected function extractLocation(string $text, array $lines = []): array
     {
         $result = [
+            'address' => '',
             'country' => 'Philippines',
+            'province' => '',
             'city' => '',
             'barangay' => '',
             'location_city_id' => null,
@@ -398,16 +427,28 @@ class ResumeParserService
             'zip_code' => '',
         ];
 
+        if (preg_match('/(?:address|residence|location)\s*:\s*([^\n]+)/i', $text, $addrMatch)) {
+            $result['address'] = trim($addrMatch[1]);
+        } else {
+            foreach (array_slice($lines, 0, 10) as $line) {
+                if (preg_match('/\b(purok|st\.|street|ave\.|avenue|road|rd\.|subd\.|subdivision|village|blk|block|lot)\b/i', $line)) {
+                    $result['address'] = trim($line);
+                    break;
+                }
+            }
+        }
+
         // Search through known Philippine Cities
-        $cities = LocationCity::all();
+        $cities = LocationCity::query()->select(['id', 'name', 'province_name', 'zip_code'])->get();
         foreach ($cities as $c) {
             if (stripos($text, $c->name) !== false) {
                 $result['city'] = $c->name;
+                $result['province'] = $c->province_name ?: '';
                 $result['location_city_id'] = $c->id;
                 $result['zip_code'] = $c->zip_code ?: '';
 
                 // Search for barangays belonging to this city
-                $barangays = $c->barangays;
+                $barangays = LocationBarangay::where('location_city_id', $c->id)->select(['id', 'name'])->get();
                 foreach ($barangays as $b) {
                     if (stripos($text, $b->name) !== false) {
                         $result['barangay'] = $b->name;
@@ -421,7 +462,7 @@ class ResumeParserService
 
         // Common defaults if not found in db
         if (empty($result['city'])) {
-            $commonCities = ['Zamboanga City', 'Quezon City', 'Manila', 'Cebu City', 'Davao City', 'Makati City', 'Taguig', 'Pasig'];
+            $commonCities = ['Zamboanga City', 'Quezon City', 'Manila', 'Cebu City', 'Davao City', 'Makati City', 'Taguig', 'Pasig', 'Iloilo City', 'Cagayan de Oro', 'Baguio City'];
             foreach ($commonCities as $cityName) {
                 if (stripos($text, $cityName) !== false) {
                     $result['city'] = $cityName;
@@ -611,89 +652,176 @@ class ResumeParserService
             }
         }
 
-        // Graduation Year (e.g., 2021-2025 or Class of 2024)
-        if (preg_match('/(?:graduated|class of|batch|–|-|\sto\s)?\s*(20[12]\d)\b/i', $text, $m)) {
+        // Graduation Year (prefer end year in ranges like 2020-2024, or Class of 2025)
+        if (preg_match('/\b(?:19\d{2}|20\d{2})\s*(?:–|-|to)\s*(19\d{2}|20\d{2})\b/i', $text, $rangeMatch)) {
+            $result['year_graduated'] = $rangeMatch[1];
+        } elseif (preg_match('/(?:graduated|class of|batch)\s*:?\s*(19\d{2}|20\d{2})\b/i', $text, $gradMatch)) {
+            $result['year_graduated'] = $gradMatch[1];
+        } elseif (preg_match('/\b(199\d|20[0-3]\d)\b/', $text, $m)) {
             $result['year_graduated'] = $m[1];
         }
 
-        // Degree (e.g. BS Information Technology, BS Computer Science)
-        if (preg_match('/(Bachelor of [^\n,]+|BS [^\n,]+|Associate in [^\n,]+)/i', $text, $m)) {
+        // Degree (e.g. BS Information Technology, BS Computer Science, AB, Diploma)
+        if (preg_match('/((?:Bachelor|Master|Associate|Diploma)\s+(?:of|in)\s+[^\n,]+|(?:BS|AB|BA|BSIT|BSCS|BSBA|BSED|BEED)\s*[^\n,]*)/i', $text, $m)) {
             $result['degree'] = trim($m[1]);
         }
 
         return $result;
     }
 
+    protected function parseMonthNumber(?string $token): string
+    {
+        $clean = strtolower(trim((string) $token, " \t./-"));
+        if ($clean === '') {
+            return '';
+        }
+        if (is_numeric($clean) && (int) $clean >= 1 && (int) $clean <= 12) {
+            return str_pad((string) (int) $clean, 2, '0', STR_PAD_LEFT);
+        }
+
+        $map = [
+            'jan' => '01', 'january' => '01',
+            'feb' => '02', 'february' => '02',
+            'mar' => '03', 'march' => '03',
+            'apr' => '04', 'april' => '04',
+            'may' => '05',
+            'jun' => '06', 'june' => '06',
+            'jul' => '07', 'july' => '07',
+            'aug' => '08', 'august' => '08',
+            'sep' => '09', 'sept' => '09', 'september' => '09',
+            'oct' => '10', 'october' => '10',
+            'nov' => '11', 'november' => '11',
+            'dec' => '12', 'december' => '12',
+        ];
+
+        return $map[$clean] ?? '';
+    }
+
     protected function extractExperiences(array $lines, string $text): array
     {
         $experiences = [];
 
-        // Check for common patterns: Job Title at Company (Year - Year)
-        // Example: "Frontend Development Intern, Inclusive Web Studio (2025 - 2026)"
-        // Or: "Software Engineer Intern at AKA (2024 - Present)"
-        $expPattern = '/([A-Z][a-zA-Z\s]+(?:Intern|Developer|Engineer|Specialist|Associate|Assistant|Clerk|Coordinator|Manager|Analyst))\s+(?:at|–|-|,)\s+([A-Z0-9][a-zA-Z0-9\s\.\'&]+?)\s*[\(\[]?(\d{4})\s*(?:–|-|to)\s*(Present|\d{4})[\)\]]?/i';
+        // 1. Single-line pattern: Job Title at/-/,/| Company (Jan 2022 - Present or 02/2026 - 06/2026)
+        $expPattern = '/^[\s•\-]*([A-Z][a-zA-Z0-9\s\/&\-]{2,55}?)\s+(?:at|@|\||–|—|-|,)\s+([A-Z0-9][a-zA-Z0-9\s\.\'&,\-]{1,55}?)\s*[\(\[\|,]?\s*(?:([A-Za-z]{3,9}|\d{1,2})[\s\/.-]+)?(\d{4})\s*(?:–|—|-|to)\s*(?:([A-Za-z]{3,9}|\d{1,2})[\s\/.-]+)?(Present|Current|\d{4})[\)\]]?/im';
 
         if (preg_match_all($expPattern, $text, $matches, PREG_SET_ORDER)) {
             foreach ($matches as $m) {
-                $isPresent = strtolower($m[4]) === 'present';
+                $titleCandidate = trim($m[1]);
+                if (preg_match('/^(bachelor|master|associate|college|university|high school|education|skills|trainings|certifications)$/i', $titleCandidate)) {
+                    continue;
+                }
+                $isPresent = in_array(strtolower($m[6]), ['present', 'current'], true);
+
+                // Look for description line(s) right after the matched header line
+                $descLines = [];
+                $pos = strpos($text, $m[0]);
+                if ($pos !== false) {
+                    $after = substr($text, $pos + strlen($m[0]), 450);
+                    foreach (explode("\n", $after) as $dLine) {
+                        $trimmedD = trim($dLine);
+                        if ($trimmedD === '') {
+                            if (! empty($descLines)) {
+                                break;
+                            }
+                            continue;
+                        }
+                        if (preg_match('/^(education|skills|trainings|seminars|certifications|licenses|accommodations|references)\b/i', $trimmedD)
+                            || preg_match('/\b\d{4}\s*(?:–|—|-|to)\s*(?:Present|Current|\d{4})\b/i', $trimmedD)) {
+                            break;
+                        }
+                        $descLines[] = ltrim($trimmedD, "-•*●▪ \t");
+                        if (count($descLines) >= 3) {
+                            break;
+                        }
+                    }
+                }
+
                 $experiences[] = [
-                    'job_title' => trim($m[1]),
+                    'job_title' => $titleCandidate,
                     'company_name' => trim($m[2]),
                     'location' => 'Philippines',
-                    'start_year' => $m[3],
-                    'end_year' => $isPresent ? '' : $m[4],
+                    'start_month' => $this->parseMonthNumber($m[3] ?? ''),
+                    'start_year' => $m[4],
+                    'end_month' => $isPresent ? '' : $this->parseMonthNumber($m[5] ?? ''),
+                    'end_year' => $isPresent ? '' : $m[6],
                     'is_current' => $isPresent,
                     'is_present' => $isPresent,
-                    'description' => 'Contributed to projects and team deliverables with accessibility best practices.',
+                    'description' => ! empty($descLines) ? implode(' ', $descLines) : '',
                 ];
             }
         }
 
-        // If regex didn't catch, parse under "Experience" header
+        // 2. Multi-line block parser under Experience section header
         if (empty($experiences)) {
             $inExp = false;
-            $currentTitle = '';
-            $currentCompany = '';
-            $currentDesc = [];
+            $activeEntry = null;
+            $pendingHeaders = [];
 
             foreach ($lines as $line) {
                 $clean = strtolower(trim($line, " \t\n\r\0\x0B:"));
-                if (in_array($clean, ['experience', 'work experience', 'employment history', 'internship experience'], true)) {
+                if (in_array($clean, ['experience', 'work experience', 'employment history', 'professional experience', 'relevant experience', 'internship experience'], true)) {
                     $inExp = true;
                     continue;
                 }
 
                 if ($inExp) {
-                    if (preg_match('/^(education|skills|trainings|seminars|workshops|certifications|licenses|eligibility|projects|awards|references)/i', $line)) {
+                    if (preg_match('/^(education|educational background|skills|technical skills|trainings|seminars|workshops|certifications|licenses|eligibility|projects|awards|references|accommodations)\b/i', $clean)) {
                         break;
                     }
 
-                    if (preg_match('/(\d{4})\s*(?:–|-|to)\s*(Present|\d{4})/i', $line, $ym)) {
-                        $startYear = $ym[1];
-                        $isPresent = strtolower($ym[2]) === 'present';
-                        $endYear = $isPresent ? '' : $ym[2];
+                    if (preg_match('/(?:([A-Za-z]{3,9}|\d{1,2})[\s\/.-]+)?(\d{4})\s*(?:–|—|-|to)\s*(?:([A-Za-z]{3,9}|\d{1,2})[\s\/.-]+)?(Present|Current|\d{4})/i', $line, $ym)) {
+                        if ($activeEntry !== null) {
+                            $experiences[] = $activeEntry;
+                        }
 
-                        $experiences[] = [
-                            'job_title' => $currentTitle ?: 'Professional Contributor',
-                            'company_name' => $currentCompany ?: 'Inclusive Workplace',
+                        $startMonth = $this->parseMonthNumber($ym[1] ?? '');
+                        $startYear = $ym[2];
+                        $isPresent = in_array(strtolower($ym[4]), ['present', 'current'], true);
+                        $endMonth = $isPresent ? '' : $this->parseMonthNumber($ym[3] ?? '');
+                        $endYear = $isPresent ? '' : $ym[4];
+
+                        $inlineRemainder = trim((string) str_replace($ym[0], '', $line), " \t()[]|,-–—");
+                        if ($inlineRemainder !== '') {
+                            $parts = preg_split('/\s+(?:at|@|\||–|—|-|,)\s+/i', $inlineRemainder, 2);
+                            foreach ($parts as $pt) {
+                                if (trim($pt) !== '') {
+                                    $pendingHeaders[] = trim($pt);
+                                }
+                            }
+                        }
+
+                        $activeEntry = [
+                            'job_title' => $pendingHeaders[0] ?? 'Professional Role',
+                            'company_name' => $pendingHeaders[1] ?? '',
                             'location' => 'Philippines',
+                            'start_month' => $startMonth,
                             'start_year' => $startYear,
+                            'end_month' => $endMonth,
                             'end_year' => $endYear,
                             'is_current' => $isPresent,
                             'is_present' => $isPresent,
-                            'description' => implode(' ', $currentDesc) ?: 'Collaborated on projects and operational support.',
+                            'description' => '',
                         ];
-                        $currentTitle = '';
-                        $currentCompany = '';
-                        $currentDesc = [];
-                    } elseif (empty($currentTitle) && strlen($line) <= 60 && ! preg_match('/^\s*[-•*]/', $line)) {
-                        $currentTitle = $line;
-                    } elseif (empty($currentCompany) && strlen($line) <= 60 && ! preg_match('/^\s*[-•*]/', $line)) {
-                        $currentCompany = $line;
-                    } else {
-                        $currentDesc[] = ltrim($line, "-•* \t");
+                        $pendingHeaders = [];
+                    } elseif (preg_match('/^\s*[-•*●▪]/', $line)) {
+                        $bullet = trim(ltrim($line, "-•*●▪ \t"));
+                        if ($activeEntry !== null && $bullet !== '') {
+                            $activeEntry['description'] = trim($activeEntry['description'].' '.$bullet);
+                        }
+                    } elseif (strlen($line) <= 70) {
+                        if ($activeEntry !== null && $activeEntry['company_name'] === '' && empty($pendingHeaders)) {
+                            $activeEntry['company_name'] = $line;
+                        } else {
+                            $pendingHeaders[] = $line;
+                        }
+                    } elseif ($activeEntry !== null) {
+                        $activeEntry['description'] = trim($activeEntry['description'].' '.$line);
                     }
                 }
+            }
+
+            if ($activeEntry !== null) {
+                $experiences[] = $activeEntry;
             }
         }
 
@@ -717,7 +845,7 @@ class ResumeParserService
 
         foreach ($lines as $line) {
             $cleanHeader = strtolower(trim($line, " \t\n\r\0\x0B:"));
-            if (in_array($cleanHeader, $headers, true)) {
+            if (in_array($cleanHeader, $headers, true) || preg_match('/^(trainings?|seminars?|workshops?)(\s*(?:&|and|\/)\s*(?:seminars?|trainings?|workshops?|attended))*\s*(?:attended)?$/i', $cleanHeader)) {
                 $inSection = true;
                 continue;
             }
@@ -794,7 +922,7 @@ class ResumeParserService
 
         foreach ($lines as $line) {
             $cleanHeader = strtolower(trim($line, " \t\n\r\0\x0B:"));
-            if (in_array($cleanHeader, $headers, true)) {
+            if (in_array($cleanHeader, $headers, true) || preg_match('/^(certifications?|licenses?|eligibility|tesda\s*certifications?)(\s*(?:&|and|\/)\s*(?:certifications?|licenses?|eligibility))*$/i', $cleanHeader)) {
                 $inSection = true;
                 continue;
             }

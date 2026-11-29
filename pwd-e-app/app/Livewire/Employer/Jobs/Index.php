@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Employer\Jobs;
 
+use App\Livewire\Employer\Concerns\HandlesFilledJobClosePrompt;
 use App\Models\JobPosting;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
@@ -16,6 +17,7 @@ use Livewire\WithPagination;
 #[Layout('layouts.employer')]
 class Index extends Component
 {
+    use HandlesFilledJobClosePrompt;
     use WithPagination;
 
     #[Url(as: 'status')]
@@ -90,6 +92,8 @@ class Index extends Component
             ]);
             $user->refresh();
         }
+
+        $this->checkPendingFilledJobPrompt();
     }
 
     public function updatingSearch(): void

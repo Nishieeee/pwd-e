@@ -1,20 +1,17 @@
-<div class="inline-flex items-center shrink-0">
-    @if ($user && in_array($user->role, ['candidate', 'employer'], true))
+<div class="{{ ($user && in_array($user->role, ['candidate', 'employer'], true) && $hasLinkedTarget) ? 'inline-flex items-center shrink-0' : 'hidden' }}">
+    @if ($user && in_array($user->role, ['candidate', 'employer'], true) && $hasLinkedTarget)
         <button
             type="button"
             wire:click="openModal"
-            class="inline-flex items-center gap-[5px] rounded-[8px] border px-[9px] py-[5px] text-[12px] leading-[16px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#244F73] focus-visible:ring-offset-1 cursor-pointer whitespace-nowrap {{ $hasLinkedTarget ? 'border-[#244F73]/30 bg-[#DCEAF4]/60 text-[#1A2840] hover:bg-[#DCEAF4]' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100' }}"
+            class="inline-flex items-center gap-[6px] rounded-[8px] border border-[#244F73]/30 bg-[#EBF3FA] px-[10px] py-[5px] text-[12px] leading-[16px] font-semibold text-[#1A2840] shadow-2xs transition-colors hover:bg-[#DCEAF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#244F73] focus-visible:ring-offset-1 cursor-pointer whitespace-nowrap shrink-0"
             aria-label="{{ __('Switch role to :role portal', ['role' => $targetRoleLabel]) }}"
-            title="{{ $hasLinkedTarget ? __('Switch to linked :role account (password required)', ['role' => $targetRoleLabel]) : __('Link a verified :role account in Settings to switch roles', ['role' => $targetRoleLabel]) }}"
+            title="{{ __('Switch to linked :role account (password required)', ['role' => $targetRoleLabel]) }}"
         >
             <svg class="w-[14px] h-[14px] text-[#244F73] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
             </svg>
-            <span class="hidden xl:inline">{{ __('Switch to') }}</span>
-            <span>{{ $targetRoleLabel }}</span>
-            @if ($hasLinkedTarget)
-                <span class="w-[6px] h-[6px] rounded-full bg-emerald-600 shrink-0" aria-hidden="true"></span>
-            @endif
+            <span>{{ __('Switch to :role', ['role' => $targetRoleLabel]) }}</span>
+            <span class="w-[6px] h-[6px] rounded-full bg-emerald-600 shrink-0" aria-hidden="true"></span>
         </button>
 
         @if ($showModal)

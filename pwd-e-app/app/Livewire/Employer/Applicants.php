@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Employer;
 
+use App\Livewire\Employer\Concerns\HandlesFilledJobClosePrompt;
 use App\Models\Application;
 use App\Models\ApplicationMessage;
 use App\Models\JobPosting;
@@ -19,6 +20,8 @@ use Livewire\Component;
 #[Layout('layouts.employer')]
 class Applicants extends Component
 {
+    use HandlesFilledJobClosePrompt;
+
     public ?JobPosting $job = null;
 
     #[Url(as: 'job')]
@@ -31,14 +34,6 @@ class Applicants extends Component
 
     #[Url(as: 'match')]
     public string $matchScoreFilter = 'all';
-
-    public bool $showCloseJobPromptModal = false;
-
-    public ?int $promptCloseJobId = null;
-
-    public ?string $promptCloseJobTitle = '';
-
-    public ?string $hiredCandidateName = '';
 
     public bool $showInterviewModal = false;
 
@@ -383,6 +378,7 @@ class Applicants extends Component
 
         $this->hireStartDate = now()->format('Y-m-d');
         $this->interviewDate = now()->addDays(2)->format('Y-m-d');
+        $this->checkPendingFilledJobPrompt($this->selectedJobId);
     }
 
     public function setStatusFilter(string $status): void
@@ -866,55 +862,6 @@ class Applicants extends Component
         Flux::toast(variant: 'success', text: __('Marked as hired; workforce record created with RA 10524 tax incentive.'));
     }
 
-    public function openCloseJobPrompt(int $jobId): void
-    {
-        $profile = Auth::user()?->employerProfile;
-        if (! $profile) {
-            return;
-        }
-
-        $job = JobPosting::where('employer_profile_id', $profile->id)->find($jobId);
-        if (! $job) {
-            return;
-        }
-
-        $this->promptCloseJobId = $job->id;
-        $this->promptCloseJobTitle = $job->title;
-        $hiredApp = Application::where('job_posting_id', $job->id)
-            ->where('status', 'hired')
-            ->latest()
-            ->first();
-        $this->hiredCandidateName = $hiredApp?->candidateProfile?->user?->name ?? 'Candidate';
-        $this->showCloseJobPromptModal = true;
-    }
-
-    public function closeJobListing(?int $jobId = null): void
-    {
-        $targetJobId = $jobId ?? $this->promptCloseJobId;
-        $profile = Auth::user()?->employerProfile;
-        if (! $profile || ! $targetJobId) {
-            return;
-        }
-
-        $job = JobPosting::where('employer_profile_id', $profile->id)->findOrFail($targetJobId);
-        $job->update([
-            'status' => 'closed',
-            'closes_at' => now(),
-        ]);
-
-        $this->showCloseJobPromptModal = false;
-        $this->promptCloseJobId = null;
-
-        Flux::toast(variant: 'success', text: __('Job listing ":title" closed. No new applications will be received.', ['title' => $job->title]));
-    }
-
-    public function keepJobListingOpen(): void
-    {
-        $this->showCloseJobPromptModal = false;
-        $this->promptCloseJobId = null;
-        Flux::toast(variant: 'info', text: __('Job listing remains published for additional hires.'));
-    }
-
     public function render(): View
     {
         $profile = Auth::user()?->employerProfile;
@@ -929,6 +876,13 @@ class Applicants extends Component
             if ($activeJobFilled) {
                 $filledJob = $this->job;
             }
+        } elseif ($profile) {
+            $filledJob = JobPosting::where('employer_profile_id', $profile->id)
+                ->where('status', 'published')
+                ->whereHas('applications', fn ($q) => $q->where('status', 'hired'))
+                ->latest('id')
+                ->first();
+            $activeJobFilled = $filledJob !== null;
         } elseif ($this->selectedJobId) {
             $selectedJobModel = $employerJobs->firstWhere('id', $this->selectedJobId);
             if ($selectedJobModel && $selectedJobModel->status === 'published') {

@@ -287,4 +287,25 @@ test('candidate sees multiple offers popup with accept or ignore and is warned b
     $tracker->call('confirmAcceptAdditionalJob');
     expect($offer2->fresh()->status)->toBe('hired')
         ->and(WorkforceRecord::where('candidate_profile_id', $candProfile->id)->count())->toBe(2);
+
+    // 5. Employer #1 visits Applicants -> Close Filled Job Listing modal pops up automatically; choosing Keep Open dismisses without re-nagging
+    Livewire::actingAs($emp1)
+        ->test(Applicants::class)
+        ->assertSet('showCloseJobPromptModal', true)
+        ->assertSee('Close Filled Job Listing?')
+        ->call('keepJobListingOpen')
+        ->assertSet('showCloseJobPromptModal', false);
+
+    Livewire::actingAs($emp1)
+        ->test(Applicants::class)
+        ->assertSet('showCloseJobPromptModal', false);
+
+    // 6. Employer #2 visits Dashboard -> Close Filled Job Listing modal pops up automatically; choosing Close Job Listing closes the job
+    Livewire::actingAs($emp2)
+        ->test(\App\Livewire\Employer\Dashboard::class)
+        ->assertSet('showCloseJobPromptModal', true)
+        ->call('closeJobListing')
+        ->assertSet('showCloseJobPromptModal', false);
+
+    expect($job2->fresh()->status)->toBe('closed');
 });

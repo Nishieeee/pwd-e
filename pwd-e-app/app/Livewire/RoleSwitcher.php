@@ -26,6 +26,10 @@ class RoleSwitcher extends Component
         }
 
         $targets = $user->linkedSwitchTargets();
+        if ($targets->isEmpty()) {
+            return;
+        }
+
         $this->selectedTargetId = $targets->first()?->id;
         $this->password = '';
         $this->resetErrorBag();

@@ -953,11 +953,11 @@
                 </div>
 
                 <!-- 2. Professional Headline & Summary -->
-                <div class="space-y-4 pt-8 border-t border-gray-200/80">
+                <div class="space-y-5 pt-8 border-t border-gray-200/80">
                     <div>
                         <label for="professional-headline" class="block text-base font-bold text-[#1A2840]">Professional Headline</label>
-                        <p id="headline-helper" class="text-xs sm:text-[13px] text-gray-500 mt-1.5 mb-4 leading-relaxed max-w-2xl">
-                            Your main job role or target title (optional &mdash; auto-filled from your latest job if left blank).
+                        <p id="headline-helper" class="text-xs sm:text-[13px] text-gray-500 mt-1.5 mb-3 leading-relaxed max-w-2xl">
+                            Your main job role or target title (optional &mdash; auto-filled from your résumé or latest job if left blank).
                         </p>
                         <input id="professional-headline"
                                type="text"
@@ -965,6 +965,17 @@
                                aria-describedby="headline-helper"
                                placeholder="e.g., Administrative Assistant, Data Entry Clerk, or Customer Support"
                                class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 hover:border-gray-400 bg-white text-sm text-gray-900 placeholder-gray-400 transition-colors focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:ring-offset-1 focus:border-[#244F73]">
+                    </div>
+
+                    <div>
+                        <label for="professional-bio" class="block text-sm font-bold text-[#1A2840] mb-1.5">
+                            Professional Summary / Bio <span class="text-xs font-normal text-gray-500">(Optional)</span>
+                        </label>
+                        <textarea id="professional-bio"
+                                  rows="3"
+                                  wire:model.live="bio"
+                                  placeholder="Briefly introduce your background, strengths, and career goals..."
+                                  class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 hover:border-gray-400 bg-white text-sm text-gray-900 placeholder-gray-400 leading-relaxed transition-colors focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:ring-offset-1 focus:border-[#244F73]"></textarea>
                     </div>
                 </div>
 
@@ -1004,21 +1015,40 @@
                                 </div>
                             </div>
 
-                            <!-- Start Year, End Year & Present Toggle -->
+                            <!-- Start Date (Month/Year), End Date (Month/Year) & Present Toggle -->
+                            @php
+                                $experienceMonths = [
+                                    '01' => 'January', '02' => 'February', '03' => 'March', '04' => 'April',
+                                    '05' => 'May', '06' => 'June', '07' => 'July', '08' => 'August',
+                                    '09' => 'September', '10' => 'October', '11' => 'November', '12' => 'December',
+                                ];
+                            @endphp
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 items-end">
                                 <div>
-                                    <label for="start-year-{{ $index }}" class="block text-xs sm:text-[13px] font-semibold text-[#1A2840] mb-2">Start Year</label>
-                                    <input id="start-year-{{ $index }}"
-                                           type="number"
-                                           min="1970"
-                                           max="2030"
-                                           wire:model.live="experiences.{{ $index }}.start_year"
-                                           placeholder="2023"
-                                           class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 hover:border-gray-400 bg-white text-sm text-gray-900 placeholder-gray-400 transition-colors focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:ring-offset-1 focus:border-[#244F73]">
+                                    <label for="start-month-{{ $index }}" class="block text-xs sm:text-[13px] font-semibold text-[#1A2840] mb-2">Start Date <span class="font-normal text-gray-500">(Month / Year)</span></label>
+                                    <div class="grid grid-cols-7 gap-2">
+                                        <select id="start-month-{{ $index }}"
+                                                wire:model.live="experiences.{{ $index }}.start_month"
+                                                aria-label="Start Month for Experience #{{ $index + 1 }}"
+                                                class="col-span-4 px-3 py-2.5 rounded-lg border border-gray-300 hover:border-gray-400 bg-white text-sm text-gray-900 transition-colors focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:ring-offset-1 focus:border-[#244F73]">
+                                            <option value="">Month</option>
+                                            @foreach($experienceMonths as $mNum => $mLabel)
+                                                <option value="{{ $mNum }}">{{ $mLabel }}</option>
+                                            @endforeach
+                                        </select>
+                                        <input id="start-year-{{ $index }}"
+                                               type="number"
+                                               min="1970"
+                                               max="2030"
+                                               wire:model.live="experiences.{{ $index }}.start_year"
+                                               aria-label="Start Year for Experience #{{ $index + 1 }}"
+                                               placeholder="Year"
+                                               class="col-span-3 px-3 py-2.5 rounded-lg border border-gray-300 hover:border-gray-400 bg-white text-sm text-gray-900 placeholder-gray-400 transition-colors focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:ring-offset-1 focus:border-[#244F73]">
+                                    </div>
                                 </div>
                                 <div>
                                     <div class="flex items-center justify-between mb-2">
-                                        <label for="end-year-{{ $index }}" class="block text-xs sm:text-[13px] font-semibold text-[#1A2840]">End Year</label>
+                                        <label for="end-year-{{ $index }}" class="block text-xs sm:text-[13px] font-semibold text-[#1A2840]">End Date <span class="font-normal text-gray-500">(Month / Year)</span></label>
                                         <label class="inline-flex items-center gap-2 text-xs font-semibold text-[#244F73] cursor-pointer rounded px-1.5 py-0.5 focus-within:ring-2 focus-within:ring-[#244F73] focus-within:ring-offset-2">
                                             <input type="checkbox"
                                                    wire:click="toggleExperienceCurrent({{ $index }})"
@@ -1034,13 +1064,25 @@
                                                disabled
                                                class="w-full px-3.5 py-2.5 rounded-lg border border-gray-200 bg-gray-100 text-sm text-gray-600 font-semibold cursor-not-allowed">
                                     @else
-                                        <input id="end-year-{{ $index }}"
-                                               type="number"
-                                               min="1970"
-                                               max="2030"
-                                               wire:model.live="experiences.{{ $index }}.end_year"
-                                               placeholder="2025"
-                                               class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 hover:border-gray-400 bg-white text-sm text-gray-900 placeholder-gray-400 transition-colors focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:ring-offset-1 focus:border-[#244F73]">
+                                        <div class="grid grid-cols-7 gap-2">
+                                            <select id="end-month-{{ $index }}"
+                                                    wire:model.live="experiences.{{ $index }}.end_month"
+                                                    aria-label="End Month for Experience #{{ $index + 1 }}"
+                                                    class="col-span-4 px-3 py-2.5 rounded-lg border border-gray-300 hover:border-gray-400 bg-white text-sm text-gray-900 transition-colors focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:ring-offset-1 focus:border-[#244F73]">
+                                                <option value="">Month</option>
+                                                @foreach($experienceMonths as $mNum => $mLabel)
+                                                    <option value="{{ $mNum }}">{{ $mLabel }}</option>
+                                                @endforeach
+                                            </select>
+                                            <input id="end-year-{{ $index }}"
+                                                   type="number"
+                                                   min="1970"
+                                                   max="2030"
+                                                   wire:model.live="experiences.{{ $index }}.end_year"
+                                                   aria-label="End Year for Experience #{{ $index + 1 }}"
+                                                   placeholder="Year"
+                                                   class="col-span-3 px-3 py-2.5 rounded-lg border border-gray-300 hover:border-gray-400 bg-white text-sm text-gray-900 placeholder-gray-400 transition-colors focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:ring-offset-1 focus:border-[#244F73]">
+                                        </div>
                                     @endif
                                 </div>
                             </div>
@@ -1591,7 +1633,7 @@
                         <div class="text-[11px] font-bold text-[#244F73] mt-1">PDF, DOC, DOCX &middot; Up to 10 MB</div>
                     </div>
 
-                    <!-- Injected Auto-Generated Resume File Card -->
+                    <!-- Injected Auto-Generated or Uploaded Resume File Card -->
                     <div class="bg-white rounded-xl border border-gray-200 p-3.5 flex items-center justify-between gap-3">
                         <div class="flex items-center gap-3 min-w-0">
                             <div class="w-8 h-8 rounded-lg bg-[#EBF3FA] text-[#244F73] flex items-center justify-center shrink-0">
@@ -1601,7 +1643,9 @@
                             </div>
                             <div class="min-w-0">
                                 <div class="text-xs font-bold text-[#1A2840] truncate">{{ $resumeFilename }}</div>
-                                <div class="text-[11px] text-gray-500">PDF &middot; {{ $resumeFileSize }} &middot; Auto-generated</div>
+                                <div class="text-[11px] text-gray-500">
+                                    {{ strtoupper(pathinfo($resumeFilename, PATHINFO_EXTENSION) ?: 'PDF') }} &middot; {{ $resumeFileSize }} &middot; {{ $hasCustomUploadedResume ? 'Uploaded & synced to inputs' : 'Auto-generated' }}
+                                </div>
                             </div>
                         </div>
                         <svg class="w-4 h-4 text-[#176B47] shrink-0" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
@@ -1609,18 +1653,33 @@
                         </svg>
                     </div>
 
-                    <!-- Card Actions: Preview resume + Download Resume + Replace file -->
+                    <div wire:loading wire:target="customResumeUpload" class="rounded-lg bg-[#DCEAF4] px-3.5 py-2.5 text-xs font-semibold text-[#244F73]">
+                        Reading résumé and populating your Profile Builder inputs...
+                    </div>
+
+                    @if($hasCustomUploadedResume && $resumeScanSuccess)
+                        <div class="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900">
+                            <span><strong>&#10003; Inputs populated</strong> from {{ $resumeFilename }} (Skills, Experience, Trainings &amp; Education).</span>
+                            <button type="button"
+                                    wire:click="goToStep(2)"
+                                    class="font-bold text-[#244F73] hover:underline cursor-pointer">
+                                Review inputs in Step 2 &rarr;
+                            </button>
+                        </div>
+                    @endif
+
+                    <!-- Card Actions: Preview resume + Download Resume + Upload & Auto-Fill -->
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <button type="button"
                                     wire:click="previewResume"
-                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-gray-300 bg-white text-xs font-bold text-[#244F73] hover:bg-gray-50 focus:ring-2 focus:ring-[#244F73]">
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-gray-300 bg-white text-xs font-bold text-[#244F73] hover:bg-gray-50 focus:ring-2 focus:ring-[#244F73] cursor-pointer">
                                 <span>Preview resume</span>
                             </button>
 
                             <button type="button"
                                     wire:click="downloadResume"
-                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#244F73] text-white text-xs font-bold hover:bg-[#1A2840] focus:ring-2 focus:ring-[#244F73]">
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#244F73] text-white text-xs font-bold hover:bg-[#1A2840] focus:ring-2 focus:ring-[#244F73] cursor-pointer">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                                 </svg>
@@ -1628,9 +1687,9 @@
                             </button>
                         </div>
 
-                        <label class="text-xs font-bold text-[#244F73] hover:underline cursor-pointer">
-                            <span>Replace file</span>
-                            <input type="file" wire:model="customResumeUpload" accept=".pdf,.doc,.docx" class="hidden">
+                        <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#244F73]/30 bg-white text-xs font-bold text-[#244F73] hover:bg-[#EBF3FA] cursor-pointer transition">
+                            <span>{{ $hasCustomUploadedResume ? 'Replace & Auto-Fill' : 'Upload & Auto-Fill File' }}</span>
+                            <input type="file" wire:model="customResumeUpload" accept=".pdf,.doc,.docx,.txt" class="hidden">
                         </label>
                     </div>
                 </div>
@@ -1968,9 +2027,9 @@
                             <div class="text-xs font-bold text-[#1A2840]">
                                 {{ implode(' · ', array_filter([$exp['job_title'], $exp['company_name']])) }}
                             </div>
-                            @if($exp['start_year'] || $exp['end_year'])
+                            @if(!empty($exp['start_label']) || !empty($exp['end_label']) || $exp['start_year'] || $exp['end_year'])
                                 <div class="text-[11px] text-gray-500">
-                                    {{ $exp['start_year'] ?: 'Start' }} &ndash; {{ $exp['end_year'] ?: 'Present' }}
+                                    {{ $exp['start_label'] ?? ($exp['start_year'] ?: 'Start') }} &ndash; {{ $exp['end_label'] ?? ($exp['end_year'] ?: 'Present') }}
                                 </div>
                             @endif
                             @if($exp['description'])
@@ -2421,9 +2480,9 @@
                                     <div class="resume-no-break break-inside-avoid space-y-1 text-sm border-l-2 border-primary/40 pl-3.5 py-0.5">
                                         <div class="flex flex-wrap items-center justify-between gap-2">
                                             <h6 class="font-bold text-primary-dark text-base">{{ $exp['job_title'] ?: 'Professional Role' }}</h6>
-                                            @if($exp['start_year'] || $exp['end_year'] || !empty($exp['is_current']))
+                                            @if(!empty($exp['start_label']) || !empty($exp['end_label']) || $exp['start_year'] || $exp['end_year'] || !empty($exp['is_current']))
                                                 <span class="text-xs text-body-muted font-medium tabular-nums">
-                                                    {{ $exp['start_year'] ?: 'Start' }} &mdash; {{ !empty($exp['is_current']) ? 'Present' : ($exp['end_year'] ?: 'End') }}
+                                                    {{ $exp['start_label'] ?? ($exp['start_year'] ?: 'Start') }} &mdash; {{ !empty($exp['is_current']) ? 'Present' : ($exp['end_label'] ?? ($exp['end_year'] ?: 'End')) }}
                                                 </span>
                                             @endif
                                         </div>
@@ -2624,22 +2683,72 @@
                     @endif
 
                     <!-- Work Experience Card -->
-                    @if(!empty($experiences))
+                    @if(!empty($validExperiences))
                         <div class="p-4 rounded-xl border border-gray-200 bg-gray-50/60 space-y-2">
                             <div class="flex items-center justify-between">
-                                <span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Work Experience ({{ count($experiences) }})</span>
+                                <span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Work Experience ({{ count($validExperiences) }})</span>
                                 <span class="text-[11px] text-[#244F73] font-semibold">✓ Formatted</span>
                             </div>
                             <div class="space-y-2">
-                                @foreach($experiences as $exp)
+                                @foreach($validExperiences as $exp)
                                     <div class="p-2.5 rounded-lg bg-white border border-gray-200 space-y-1">
                                         <div class="flex items-center justify-between">
                                             <span class="font-bold text-[#1A2840]">{{ $exp['job_title'] ?? 'Role' }}</span>
-                                            <span class="text-[11px] font-semibold text-[#244F73]">{{ $exp['start_year'] ?? '' }} – {{ !empty($exp['is_current']) ? 'Present' : ($exp['end_year'] ?? '') }}</span>
+                                            <span class="text-[11px] font-semibold text-[#244F73]">{{ $exp['start_label'] ?: ($exp['start_year'] ?? '') }} – {{ !empty($exp['is_current']) ? 'Present' : ($exp['end_label'] ?: ($exp['end_year'] ?? '')) }}</span>
                                         </div>
                                         <div class="text-xs text-gray-600 font-medium">{{ $exp['company_name'] ?? 'Company' }}</div>
                                         @if(!empty($exp['description']))
                                             <p class="text-[11px] text-gray-500 leading-relaxed">{{ $exp['description'] }}</p>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    <!-- Trainings & Seminars Card -->
+                    @if(!empty($validTrainings))
+                        <div class="p-4 rounded-xl border border-gray-200 bg-gray-50/60 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Trainings &amp; Seminars ({{ count($validTrainings) }})</span>
+                                <span class="text-[11px] text-[#244F73] font-semibold">✓ Populated</span>
+                            </div>
+                            <div class="space-y-1.5">
+                                @foreach($validTrainings as $vTr)
+                                    <div class="p-2.5 rounded-lg bg-white border border-gray-200 flex items-center justify-between gap-2">
+                                        <div>
+                                            <div class="font-bold text-[#1A2840]">{{ $vTr['title'] }}</div>
+                                            @if(!empty($vTr['organizer']))
+                                                <div class="text-[11px] text-gray-600">{{ $vTr['organizer'] }}</div>
+                                            @endif
+                                        </div>
+                                        @if(!empty($vTr['year_completed']))
+                                            <span class="text-[11px] font-semibold text-[#244F73] shrink-0">{{ $vTr['year_completed'] }}</span>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    <!-- Certifications & TESDA Card -->
+                    @if(!empty($validCertifications))
+                        <div class="p-4 rounded-xl border border-gray-200 bg-gray-50/60 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Certifications &amp; TESDA ({{ count($validCertifications) }})</span>
+                                <span class="text-[11px] text-[#176B47] font-semibold">✓ Populated</span>
+                            </div>
+                            <div class="space-y-1.5">
+                                @foreach($validCertifications as $vCert)
+                                    <div class="p-2.5 rounded-lg bg-white border border-gray-200 flex items-center justify-between gap-2">
+                                        <div>
+                                            <div class="font-bold text-[#1A2840]">{{ $vCert['name'] }}</div>
+                                            @if(!empty($vCert['issuing_organization']))
+                                                <div class="text-[11px] text-gray-600">{{ $vCert['issuing_organization'] }}</div>
+                                            @endif
+                                        </div>
+                                        @if(!empty($vCert['year_obtained']))
+                                            <span class="text-[11px] font-semibold text-[#176B47] shrink-0">{{ $vCert['year_obtained'] }}</span>
                                         @endif
                                     </div>
                                 @endforeach

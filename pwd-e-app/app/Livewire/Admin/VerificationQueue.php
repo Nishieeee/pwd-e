@@ -132,6 +132,10 @@ class VerificationQueue extends Component
             'verified_at' => now(),
         ]);
 
+        if ($vr->type === 'business_permit' && $vr->user->employerProfile) {
+            $vr->user->employerProfile->update(['verified_at' => now()]);
+        }
+
         unset($this->checklists[$vr->id]);
 
         $vr->user->notify(new VerificationStatusUpdated('approved'));

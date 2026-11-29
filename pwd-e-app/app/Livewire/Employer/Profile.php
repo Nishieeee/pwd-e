@@ -47,6 +47,9 @@ class Profile extends Component
     public string $company_name = '';
     public string $company_type = '';
     public string $company_type_other = '';
+    public bool $is_branch_office = false;
+    public string $account_branch_name = '';
+    public string $headquarters_name = '';
     public string $industry = '';
     public string $industry_other = '';
     public string $contact_phone = '';
@@ -88,6 +91,9 @@ class Profile extends Component
         ]);
 
         $this->company_name = (string) ($profile->company_name ?? '');
+        $this->is_branch_office = (bool) ($profile->is_branch_office ?? false);
+        $this->account_branch_name = (string) ($profile->branch_name ?? '');
+        $this->headquarters_name = (string) ($profile->headquarters_name ?? '');
         $storedType = (string) ($profile->company_type ?? '');
         if ($storedType !== '' && ! in_array($storedType, self::COMPANY_TYPES, true)) {
             $this->company_type = 'Other';
@@ -279,6 +285,9 @@ class Profile extends Component
             'company_name' => 'required|string|max:255',
             'company_type' => 'nullable|string|max:100',
             'company_type_other' => 'required_if:company_type,Other|nullable|string|max:100',
+            'is_branch_office' => 'boolean',
+            'account_branch_name' => 'nullable|string|max:150',
+            'headquarters_name' => 'nullable|string|max:180',
             'industry' => 'nullable|string|max:100',
             'industry_other' => 'required_if:industry,Other|nullable|string|max:100',
             'contact_phone' => 'nullable|string|max:30',
@@ -317,6 +326,9 @@ class Profile extends Component
         $profile->update([
             'company_name' => $this->company_name,
             'company_type' => $resolvedCompanyType,
+            'is_branch_office' => $this->is_branch_office,
+            'branch_name' => $this->is_branch_office ? (trim($this->account_branch_name) ?: null) : null,
+            'headquarters_name' => trim($this->headquarters_name) ?: null,
             'industry' => $resolvedIndustry,
             'contact_phone' => trim($this->contact_phone) ?: null,
             'location' => $resolvedLocation,

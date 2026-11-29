@@ -50,6 +50,12 @@
                             </div>
                         @endif
 
+                        @if($profile->is_branch_office && $profile->branch_name)
+                            <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
+                                {{ __('Branch Office: :branch', ['branch' => $profile->branch_name]) }}
+                            </span>
+                        @endif
+
                         @if($profile->industry)
                             <div class="flex items-center gap-1.5">
                                 <svg class="size-3.5 text-primary shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
@@ -214,9 +220,13 @@
                                 <div class="rounded-xl border border-gray-200 bg-gray-50/70 p-3.5 space-y-1 text-xs">
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="font-bold text-gray-900">{{ $branch->name }}</span>
-                                        @if($branch->is_headquarters)
-                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#DCEAF4] text-[#244F73]">{{ __('Headquarters') }}</span>
-                                        @endif
+                                        <div class="flex items-center gap-1.5 shrink-0">
+                                            @if($branch->is_headquarters)
+                                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#DCEAF4] text-[#244F73]">{{ __('Main Headquarters') }}</span>
+                                            @elseif($profile->is_branch_office && $profile->branch_name === $branch->name)
+                                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">{{ __('Operating Branch') }}</span>
+                                            @endif
+                                        </div>
                                     </div>
                                     <p class="text-gray-600 leading-snug">{{ $branch->formattedAddress() ?: $branch->city }}</p>
                                     @if($branch->contact_phone)
@@ -491,7 +501,28 @@
 
                 {{-- Chopped Primary / Headquarters Address --}}
                 <div class="rounded-xl border border-gray-200 bg-gray-50/50 p-4 space-y-3">
-                    <h3 class="text-xs font-bold text-gray-800 uppercase tracking-wider">{{ __('Primary / Headquarters Address') }}</h3>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-xs font-bold text-gray-800 uppercase tracking-wider">{{ __('Main Headquarters / Principal Office') }}</h3>
+                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-[#244F73] cursor-pointer">
+                            <input type="checkbox" wire:model.live="is_branch_office" class="rounded border-gray-300 text-[#244F73] focus:ring-[#244F73] h-4 w-4">
+                            <span>{{ __('This account operates as a regional branch office') }}</span>
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="headquarters_name" class="block text-xs font-bold text-gray-700 mb-1">{{ __('Main Headquarters / Parent Entity Name') }}</label>
+                            <input type="text" id="headquarters_name" wire:model="headquarters_name" placeholder="e.g. Acme Corp. — Makati Head Office or Global HQ"
+                                   class="w-full px-3.5 py-2 rounded-lg border border-gray-300 bg-white text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#244F73]">
+                        </div>
+                        @if($is_branch_office)
+                            <div>
+                                <label for="account_branch_name" class="block text-xs font-bold text-gray-700 mb-1">{{ __('This Account\'s Branch / Site Name') }}</label>
+                                <input type="text" id="account_branch_name" wire:model="account_branch_name" placeholder="e.g. Zamboanga City Regional Branch"
+                                       class="w-full px-3.5 py-2 rounded-lg border border-gray-300 bg-white text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#244F73]">
+                            </div>
+                        @endif
+                    </div>
                     <div>
                         <label for="street_address" class="block text-xs font-bold text-gray-700 mb-1">{{ __('Building / Floor / Street Address') }}</label>
                         <input type="text" id="street_address" wire:model="street_address" placeholder="e.g. 12F Inclusion Tower, Ayala Ave."

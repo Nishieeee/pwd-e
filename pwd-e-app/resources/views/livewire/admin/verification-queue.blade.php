@@ -127,40 +127,100 @@
             </p>
         </div>
     @else
-        <div class="space-y-4">
+        @php
+            $visibleRequestIds = $requests->pluck('id')->values()->all();
+        @endphp
+        <div class="space-y-3"
+             x-data="{
+                 expanded: {},
+                 toggle(id) { this.expanded[id] = !this.expanded[id]; },
+                 isOpen(id, forced) { return !!(this.expanded[id] || forced); },
+                 expandAll(ids) { ids.forEach((id) => { this.expanded[id] = true; }); },
+                 collapseAll() { this.expanded = {}; }
+             }">
+            <div class="flex items-center justify-end gap-2 text-xs">
+                <button type="button"
+                        @click="expandAll(@js($visibleRequestIds))"
+                        class="font-semibold text-primary hover:text-primary-dark hover:underline cursor-pointer">
+                    {{ __('Expand all') }}
+                </button>
+                <span class="text-gray-300" aria-hidden="true">|</span>
+                <button type="button"
+                        @click="collapseAll()"
+                        class="font-semibold text-body-muted hover:text-primary-dark hover:underline cursor-pointer">
+                    {{ __('Collapse all') }}
+                </button>
+            </div>
+
             @foreach ($requests as $vr)
                 @php
                     $isSelected = in_array($vr->id, $selectedIds);
                     $isSelectable = in_array($vr->status, ['pending', 'needs_more_docs']);
+                    $summaryReqKeys = $isSelectable ? $vr->requiredChecklistKeys() : [];
+                    $summaryCurrentMap = $checklists[$vr->id] ?? [];
+                    $summaryCheckedCount = $isSelectable
+                        ? collect($summaryReqKeys)->filter(fn ($k) => ! empty($summaryCurrentMap[$k]))->count()
+                        : 0;
+                    $summaryComplete = $isSelectable && $vr->hasCompleteChecklist($summaryCurrentMap);
                 @endphp
-                <article class="rounded-2xl border border-primary-border bg-white p-6 shadow-sm transition hover:border-primary/50 {{ $isSelected ? 'ring-2 ring-primary/40 bg-primary-tint/10' : '' }}">
-                    <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-gray-100">
-                        <div class="flex items-center gap-3.5">
+                <article wire:key="vr-card-{{ $vr->id }}"
+                         class="rounded-2xl border border-primary-border bg-white p-4 sm:p-5 shadow-sm transition hover:border-primary/50 {{ $isSelected ? 'ring-2 ring-primary/40 bg-primary-tint/10' : '' }}">
+                    <header @click="toggle({{ $vr->id }})"
+                            class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between cursor-pointer select-none">
+                        <div class="flex items-center gap-3.5 min-w-0">
                             @if($isSelectable)
                                 <input type="checkbox"
+                                       @click.stop
                                        wire:click="toggleSelect({{ $vr->id }})"
                                        @checked($isSelected)
                                        class="size-5 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer shrink-0"
                                        title="{{ __('Select for bulk approval or rejection') }}" />
                             @endif
-                            <div class="w-11 h-11 rounded-full bg-[#244F73] text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
+                            <div class="w-10 h-10 rounded-full bg-[#244F73] text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
                                 {{ strtoupper(substr($vr->user?->name ?? 'U', 0, 2)) }}
                             </div>
-                            <div>
-                                <h2 class="font-heading text-base sm:text-lg font-bold text-primary-dark flex items-center gap-2">
-                                    <span>{{ $vr->user->name ?? 'User #'.$vr->user_id }}</span>
+                            <div class="min-w-0">
+                                <h2 class="font-heading text-base font-bold text-primary-dark flex flex-wrap items-center gap-2">
+                                    <span class="truncate">{{ $vr->user->name ?? 'User #'.$vr->user_id }}</span>
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium {{ $vr->user?->role === 'employer' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200' }}">
                                         {{ $vr->user?->role === 'employer' ? __('Employer') : __('PWD Candidate') }}
                                     </span>
+                                    @if ($vr->type === 'business_permit')
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                                            🏢 {{ __('Business Permit') }}
+                                        </span>
+                                    @elseif ($vr->type === 'both')
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                            🪪+🩺 {{ __('PWD ID & Med Cert') }}
+                                        </span>
+                                    @elseif ($vr->type === 'medical_certificate' || $vr->user?->pwd_document_type === 'medical_certificate')
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-50 text-purple-800 border border-purple-200">
+                                            🩺 {{ __('Med Cert') }}
+                                        </span>
+                                    @elseif ($vr->type === 'pwd_id' || in_array($vr->user?->pwd_document_type, ['pwd_id', 'both'], true))
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-800 border border-blue-200">
+                                            🪪 {{ __('PWD ID') }}
+                                        </span>
+                                    @endif
                                     @if($vr->user?->role === 'employer' && $vr->user?->employerProfile?->company_name)
                                         <span class="text-xs font-normal text-body-muted">({{ $vr->user->employerProfile->company_name }})</span>
                                     @endif
                                 </h2>
-                                <p class="text-xs sm:text-sm text-body-muted mt-0.5">{{ $vr->user?->email ?? 'No email available' }}</p>
+                                <p class="text-xs text-body-muted mt-0.5 truncate">
+                                    {{ $vr->user?->email ?? 'No email available' }}
+                                    <span class="mx-1.5 text-gray-300" aria-hidden="true">&middot;</span>
+                                    <span class="tabular-nums">{{ $vr->created_at?->format('M d, Y H:i') ?? '—' }}</span>
+                                </p>
                             </div>
                         </div>
 
-                        <div>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            @if ($isSelectable)
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold {{ $summaryComplete ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700' }}">
+                                    {{ $summaryCheckedCount }}/{{ count($summaryReqKeys) }} {{ __('checked') }}
+                                </span>
+                            @endif
+
                             @if ($vr->status === 'approved')
                                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-secondary-tint text-secondary border border-emerald-200">
                                     <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
@@ -182,15 +242,35 @@
                                     {{ __('Pending Review') }}
                                 </span>
                             @endif
+
+                            <button type="button"
+                                    @click.stop="toggle({{ $vr->id }})"
+                                    :aria-expanded="isOpen({{ $vr->id }}, {{ $reviewingId === $vr->id ? 'true' : 'false' }}).toString()"
+                                    class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-primary-dark hover:bg-primary-tint transition cursor-pointer">
+                                <span x-text="isOpen({{ $vr->id }}, {{ $reviewingId === $vr->id ? 'true' : 'false' }}) ? '{{ __('Hide') }}' : '{{ __('Review') }}'">{{ __('Review') }}</span>
+                                <svg class="size-3.5 transition-transform duration-150"
+                                     :class="isOpen({{ $vr->id }}, {{ $reviewingId === $vr->id ? 'true' : 'false' }}) ? 'rotate-180' : ''"
+                                     fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </button>
                         </div>
                     </header>
+
+                    <div x-show="isOpen({{ $vr->id }}, {{ $reviewingId === $vr->id ? 'true' : 'false' }})"
+                         x-cloak
+                         class="mt-4 pt-4 border-t border-gray-100">
 
                     <!-- Document & Applicant Metadata -->
                     <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4 py-4 text-sm">
                         <div class="space-y-1">
                             <dt class="text-xs font-semibold uppercase tracking-wide text-body-muted">{{ __('Document Type') }}</dt>
                             <dd class="font-semibold text-primary-dark">
-                                @if ($vr->type === 'both')
+                                @if ($vr->type === 'business_permit')
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                                        🏢 {{ __('Business Permit (DTI / SEC / BIR 2303)') }}
+                                    </span>
+                                @elseif ($vr->type === 'both')
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                                         🪪+🩺 {{ __('PWD ID & Medical Cert') }}
                                     </span>
@@ -437,6 +517,7 @@
                             </div>
                         @endif
                     @endif
+                    </div>
                 </article>
             @endforeach
         </div>

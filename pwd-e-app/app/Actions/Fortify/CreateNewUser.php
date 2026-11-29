@@ -32,6 +32,7 @@ class CreateNewUser implements CreatesNewUsers
             $rules['first_name'] = ['required', 'string', 'max:100'];
             $rules['last_name'] = ['required', 'string', 'max:100'];
             $rules['middle_name'] = ['nullable', 'string', 'max:100'];
+            $rules['phone_country_code'] = ['nullable', 'string', 'max:10'];
             $rules['phone'] = ['nullable', 'string', 'min:7', 'max:30'];
             $rules['disability_types'] = ['required_without:disability_type', 'array', 'min:1'];
             $rules['disability_types.*'] = ['string', 'max:100'];
@@ -52,13 +53,23 @@ class CreateNewUser implements CreatesNewUsers
             $rules['first_name'] = ['nullable', 'string', 'max:100'];
             $rules['middle_name'] = ['nullable', 'string', 'max:100'];
             $rules['last_name'] = ['nullable', 'string', 'max:100'];
+            $rules['phone_country_code'] = ['nullable', 'string', 'max:10'];
             $rules['phone'] = ['nullable', 'string', 'min:7', 'max:30'];
+            $rules['is_branch_office'] = ['nullable', 'boolean'];
+            $rules['branch_name'] = ['required_if:is_branch_office,1', 'nullable', 'string', 'max:150'];
             $rules['street_address'] = ['nullable', 'string', 'max:255'];
             $rules['country'] = ['nullable', 'string', 'max:100'];
             $rules['province'] = ['nullable', 'string', 'max:120'];
             $rules['city'] = ['nullable', 'string', 'max:120'];
             $rules['barangay'] = ['nullable', 'string', 'max:120'];
             $rules['zip_code'] = ['nullable', 'string', 'max:20'];
+            $rules['headquarters_name'] = ['required_if:is_branch_office,1', 'nullable', 'string', 'max:180'];
+            $rules['hq_street_address'] = ['nullable', 'string', 'max:255'];
+            $rules['hq_country'] = ['required_if:is_branch_office,1', 'nullable', 'string', 'max:100'];
+            $rules['hq_province'] = ['nullable', 'string', 'max:120'];
+            $rules['hq_city'] = ['required_if:is_branch_office,1', 'nullable', 'string', 'max:120'];
+            $rules['hq_barangay'] = ['nullable', 'string', 'max:120'];
+            $rules['hq_zip_code'] = ['nullable', 'string', 'max:20'];
             $rules['business_permit_number'] = ['nullable', 'string', 'max:100'];
             $rules['business_permit_file'] = ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'];
         }
@@ -109,7 +120,10 @@ class CreateNewUser implements CreatesNewUsers
                 ? ($input['medical_certificate_number'] ?? ($pwdDocType === 'medical_certificate' ? ($input['pwd_id_number'] ?? null) : null))
                 : null;
 
-            $phone = ! empty($input['phone']) ? trim((string) $input['phone']) : null;
+            $phone = $this->normalizePhone(
+                $input['phone'] ?? null,
+                array_key_exists('phone_country_code', $input) ? ($input['phone_country_code'] ?? '+63') : null
+            );
 
             $user = User::create([
                 'name' => $fullName,
@@ -152,6 +166,14 @@ class CreateNewUser implements CreatesNewUsers
                     'status' => 'pending',
                 ]);
             } else {
+                $isBranchOffice = filter_var($input['is_branch_office'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                $branchName = $isBranchOffice && ! empty($input['branch_name'])
+                    ? trim((string) $input['branch_name'])
+                    : null;
+                $hqName = $isBranchOffice && ! empty($input['headquarters_name'])
+                    ? trim((string) $input['headquarters_name'])
+                    : null;
+
                 $street = ! empty($input['street_address']) ? trim((string) $input['street_address']) : null;
                 $country = ! empty($input['country']) ? trim((string) $input['country']) : 'Philippines';
                 $province = ! empty($input['province']) ? trim((string) $input['province']) : null;
@@ -159,7 +181,33 @@ class CreateNewUser implements CreatesNewUsers
                 $barangay = ! empty($input['barangay']) ? trim((string) $input['barangay']) : null;
                 $zipCode = ! empty($input['zip_code']) ? trim((string) $input['zip_code']) : null;
 
-                $formattedLocation = trim(implode(', ', array_filter([$barangay, $city, $province, ($city || $province) ? $country : null])));
+                $hqStreet = $isBranchOffice
+                    ? (! empty($input['hq_street_address']) ? trim((string) $input['hq_street_address']) : null)
+                    : $street;
+                $hqCountry = $isBranchOffice
+                    ? (! empty($input['hq_country']) ? trim((string) $input['hq_country']) : 'Philippines')
+                    : $country;
+                $hqProvince = $isBranchOffice
+                    ? (! empty($input['hq_province']) ? trim((string) $input['hq_province']) : null)
+                    : $province;
+                $hqCity = $isBranchOffice
+                    ? (! empty($input['hq_city']) ? trim((string) $input['hq_city']) : null)
+                    : $city;
+                $hqBarangay = $isBranchOffice
+                    ? (! empty($input['hq_barangay']) ? trim((string) $input['hq_barangay']) : null)
+                    : $barangay;
+                $hqZipCode = $isBranchOffice
+                    ? (! empty($input['hq_zip_code']) ? trim((string) $input['hq_zip_code']) : null)
+                    : $zipCode;
+
+                $branchLocationSummary = trim(implode(', ', array_filter([$barangay, $city, $province, ($city || $province) ? $country : null])));
+                $hqLocationSummary = trim(implode(', ', array_filter([$hqBarangay, $hqCity, $hqProvince, ($hqCity || $hqProvince) ? $hqCountry : null])));
+                $formattedLocation = $isBranchOffice
+                    ? trim(implode(' · ', array_filter([
+                        $branchName ? "{$branchName} ({$city})" : $branchLocationSummary,
+                        $hqCity ? "HQ: {$hqCity}, {$hqCountry}" : null,
+                    ])))
+                    : $branchLocationSummary;
 
                 $resolvedCompanyType = (($input['company_type'] ?? null) === 'Other')
                     ? (! empty($input['company_type_other']) ? trim((string) $input['company_type_other']) : 'Other')
@@ -173,20 +221,53 @@ class CreateNewUser implements CreatesNewUsers
                     'user_id' => $user->id,
                     'company_name' => $input['company_name'],
                     'company_type' => $resolvedCompanyType,
+                    'is_branch_office' => $isBranchOffice,
+                    'branch_name' => $branchName,
+                    'headquarters_name' => $hqName,
                     'industry' => $resolvedIndustry,
                     'contact_phone' => $phone,
-                    'location' => $formattedLocation !== '' ? $formattedLocation : null,
-                    'street_address' => $street,
-                    'country' => $country,
-                    'province' => $province,
-                    'city' => $city,
-                    'barangay' => $barangay,
-                    'zip_code' => $zipCode,
+                    'location' => $formattedLocation !== '' ? $formattedLocation : ($hqLocationSummary !== '' ? $hqLocationSummary : null),
+                    'street_address' => $hqStreet,
+                    'country' => $hqCountry,
+                    'province' => $hqProvince,
+                    'city' => $hqCity,
+                    'barangay' => $hqBarangay,
+                    'zip_code' => $hqZipCode,
                     'business_permit_number' => $input['business_permit_number'] ?? null,
                     'business_permit_path' => $permitPath,
                 ]);
 
-                if ($city || $province || $street) {
+                if ($isBranchOffice) {
+                    if ($hqCity || $hqProvince || $hqStreet) {
+                        EmployerBranch::create([
+                            'employer_profile_id' => $employerProfile->id,
+                            'name' => $hqName ?: 'Main Headquarters',
+                            'street_address' => $hqStreet,
+                            'country' => $hqCountry,
+                            'province' => $hqProvince,
+                            'city' => $hqCity,
+                            'barangay' => $hqBarangay,
+                            'zip_code' => $hqZipCode,
+                            'contact_phone' => null,
+                            'is_headquarters' => true,
+                        ]);
+                    }
+
+                    if ($city || $province || $street || $branchName) {
+                        EmployerBranch::create([
+                            'employer_profile_id' => $employerProfile->id,
+                            'name' => $branchName ?: 'Regional Branch Office',
+                            'street_address' => $street,
+                            'country' => $country,
+                            'province' => $province,
+                            'city' => $city,
+                            'barangay' => $barangay,
+                            'zip_code' => $zipCode,
+                            'contact_phone' => $phone,
+                            'is_headquarters' => false,
+                        ]);
+                    }
+                } elseif ($city || $province || $street) {
                     EmployerBranch::create([
                         'employer_profile_id' => $employerProfile->id,
                         'name' => 'Main Headquarters',
@@ -204,5 +285,40 @@ class CreateNewUser implements CreatesNewUsers
 
             return $user;
         });
+    }
+
+    private function normalizePhone(mixed $rawPhone, ?string $countryCode): ?string
+    {
+        $raw = trim((string) ($rawPhone ?? ''));
+        if ($raw === '') {
+            return null;
+        }
+
+        if ($countryCode === null) {
+            return $raw;
+        }
+
+        if (str_starts_with($raw, '+')) {
+            return '+' . preg_replace('/\D+/', '', $raw);
+        }
+
+        $prefix = '+' . preg_replace('/\D+/', '', $countryCode);
+        if ($prefix === '+') {
+            $prefix = '+63';
+        }
+
+        $digits = preg_replace('/\D+/', '', $raw);
+        if ($digits === '') {
+            return $raw;
+        }
+
+        if ($prefix === '+63') {
+            if (str_starts_with($digits, '63') && strlen($digits) >= 12) {
+                return '+' . $digits;
+            }
+            $digits = ltrim($digits, '0');
+        }
+
+        return $prefix . $digits;
     }
 }

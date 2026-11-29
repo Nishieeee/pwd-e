@@ -14,6 +14,22 @@
             }
         }
         $oldDisabilities = old('disability_types', old('disability_type') ? [old('disability_type')] : []);
+        $phoneCountryCodes = [
+            '+63' => 'PH +63',
+            '+1' => 'US/CA +1',
+            '+65' => 'SG +65',
+            '+61' => 'AU +61',
+            '+44' => 'UK +44',
+            '+81' => 'JP +81',
+            '+82' => 'KR +82',
+            '+852' => 'HK +852',
+            '+971' => 'AE +971',
+        ];
+        $selectedPhoneCode = old('phone_country_code', '+63');
+        $oldLocalPhone = old('phone', '');
+        if ($oldLocalPhone !== '' && str_starts_with($oldLocalPhone, $selectedPhoneCode)) {
+            $oldLocalPhone = ltrim(substr($oldLocalPhone, strlen($selectedPhoneCode)));
+        }
     @endphp
     <header class="bg-primary-dark">
         <div class="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -48,12 +64,13 @@
         <div class="flex flex-col-reverse items-stretch overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgba(26,40,64,0.06)] md:grid md:grid-cols-2"
              x-data="{
                  role: '{{ old('role', 'candidate') }}',
-                 step: {{ old('role', 'candidate') === 'employer' ? ($errors->hasAny(['company_name', 'company_type', 'company_type_other', 'industry', 'industry_other', 'first_name', 'middle_name', 'last_name', 'email', 'phone', 'password']) ? 0 : ($errors->hasAny(['street_address', 'country', 'province', 'city', 'barangay', 'zip_code', 'terms']) ? 1 : 0)) : ($errors->hasAny(['first_name', 'middle_name', 'last_name', 'email', 'phone', 'password']) ? 0 : ($errors->hasAny(['date_of_birth']) ? 1 : ($errors->hasAny(['disability_type', 'disability_types', 'pwd_document_type', 'pwd_id_number', 'medical_certificate_number', 'pwd_id_file', 'medical_certificate_file', 'consent', 'terms']) ? 2 : 0))) }},
+                 step: {{ old('role', 'candidate') === 'employer' ? ($errors->hasAny(['company_name', 'company_type', 'company_type_other', 'industry', 'industry_other', 'first_name', 'middle_name', 'last_name', 'email', 'phone', 'password']) ? 0 : ($errors->hasAny(['is_branch_office', 'branch_name', 'street_address', 'country', 'province', 'city', 'barangay', 'zip_code', 'headquarters_name', 'hq_street_address', 'hq_country', 'hq_province', 'hq_city', 'hq_barangay', 'hq_zip_code', 'terms']) ? 1 : 0)) : ($errors->hasAny(['first_name', 'middle_name', 'last_name', 'email', 'phone', 'password']) ? 0 : ($errors->hasAny(['date_of_birth']) ? 1 : ($errors->hasAny(['disability_type', 'disability_types', 'pwd_document_type', 'pwd_id_number', 'medical_certificate_number', 'pwd_id_file', 'medical_certificate_file', 'consent', 'terms']) ? 2 : 0))) }},
                  candidateSteps: 3,
                  employerSteps: 2,
                  candidateDocType: '{{ old('pwd_document_type', 'pwd_id') }}',
                  employerCompanyType: '{{ old('company_type', '') }}',
                  employerIndustry: '{{ old('industry', '') }}',
+                 employerIsBranch: {{ old('is_branch_office') ? 'true' : 'false' }},
                  selectedDisabilities: @js(array_values((array) $oldDisabilities)),
                  disabilityDropdownOpen: false,
                  cityMeta: @js($psgcCityMeta),
@@ -84,6 +101,21 @@
                      }
                      this.updateState();
                  },
+                 syncEmployerHqCity() {
+                     const cVal = this.val('employer_hq_city').toLowerCase();
+                     const ctry = this.val('employer_hq_country').toLowerCase();
+                     if (cVal && (ctry === '' || ctry === 'philippines') && this.cityMeta[cVal]) {
+                         const provEl = document.getElementById('employer_hq_province');
+                         const zipEl = document.getElementById('employer_hq_zip_code');
+                         if (provEl && this.cityMeta[cVal].province && !provEl.value) {
+                             provEl.value = this.cityMeta[cVal].province;
+                         }
+                         if (zipEl && this.cityMeta[cVal].zip) {
+                             zipEl.value = this.cityMeta[cVal].zip;
+                         }
+                     }
+                     this.updateState();
+                 },
                  isAdultDob(dobVal) {
                      if (!dobVal) return false;
                      const parts = dobVal.split('-').map(Number);
@@ -102,7 +134,7 @@
                              return this.val('candidate_first_name') !== '' &&
                                     this.val('candidate_last_name') !== '' &&
                                     this.val('candidate_email') !== '' &&
-                                    this.val('candidate_phone').length >= 7 &&
+                                    this.val('candidate_phone').replace(/\D/g, '').length >= 7 &&
                                     p.length >= 8 && p === pc;
                          }
                          if (this.step === 1) {
@@ -124,12 +156,19 @@
                                     ctOk &&
                                     indOk &&
                                     this.val('employer_email') !== '' &&
-                                    this.val('employer_phone').length >= 7 &&
+                                    this.val('employer_phone').replace(/\D/g, '').length >= 7 &&
                                     p.length >= 8 && p === pc;
                          }
                          if (this.step === 1) {
+                             const branchOk = !this.employerIsBranch || (
+                                 this.val('employer_branch_name') !== '' &&
+                                 this.val('employer_hq_name') !== '' &&
+                                 this.val('employer_hq_country') !== '' &&
+                                 this.val('employer_hq_city') !== ''
+                             );
                              return this.val('employer_province') !== '' &&
                                     this.val('employer_city') !== '' &&
+                                    branchOk &&
                                     this.checked('employer_terms');
                          }
                      }
@@ -392,8 +431,27 @@
                                 </div>
                                 <div>
                                     <label for="candidate_phone" class="mb-1.5 block text-sm font-semibold text-primary-dark">Phone number <span class="text-[#B3261E]">*</span></label>
-                                    <input id="candidate_phone" name="phone" type="tel" value="{{ old('phone') }}" :required="role === 'candidate'" autocomplete="tel" placeholder="e.g. +63 917 123 4567"
-                                           class="h-12 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-base text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                    <div class="phone-input-group flex h-12 w-full overflow-hidden rounded-lg border border-[#CBD5E1] bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30">
+                                        <select id="candidate_phone_country_code"
+                                                name="phone_country_code"
+                                                aria-label="Country code"
+                                                :disabled="role !== 'candidate'"
+                                                class="h-full shrink-0 border-r border-[#CBD5E1] bg-slate-50 pl-3 pr-2 text-sm font-semibold text-primary-dark focus:outline-none cursor-pointer">
+                                            @foreach ($phoneCountryCodes as $codeVal => $codeLabel)
+                                                <option value="{{ $codeVal }}" {{ $selectedPhoneCode === $codeVal ? 'selected' : '' }}>{{ $codeLabel }}</option>
+                                            @endforeach
+                                        </select>
+                                        <input id="candidate_phone"
+                                               name="phone"
+                                               type="tel"
+                                               inputmode="tel"
+                                               value="{{ $oldLocalPhone }}"
+                                               :required="role === 'candidate'"
+                                               :disabled="role !== 'candidate'"
+                                               autocomplete="tel-national"
+                                               placeholder="917 123 4567"
+                                               class="h-full min-w-0 flex-1 border-0 bg-transparent px-3 text-base text-primary-dark placeholder:text-[#94A3B8] focus:outline-none focus:ring-0">
+                                    </div>
                                     @error('phone')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
                                 </div>
                             </div>
@@ -536,8 +594,27 @@
                                 </div>
                                 <div>
                                     <label for="employer_phone" class="mb-1.5 block text-sm font-semibold text-primary-dark">Contact phone <span class="text-[#B3261E]">*</span></label>
-                                    <input id="employer_phone" name="phone" type="tel" value="{{ old('phone') }}" :required="role === 'employer'" autocomplete="tel" placeholder="e.g. +63 917 000 0000"
-                                           class="h-12 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-base text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                    <div class="phone-input-group flex h-12 w-full overflow-hidden rounded-lg border border-[#CBD5E1] bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30">
+                                        <select id="employer_phone_country_code"
+                                                name="phone_country_code"
+                                                aria-label="Country code"
+                                                :disabled="role !== 'employer'"
+                                                class="h-full shrink-0 border-r border-[#CBD5E1] bg-slate-50 pl-3 pr-2 text-sm font-semibold text-primary-dark focus:outline-none cursor-pointer">
+                                            @foreach ($phoneCountryCodes as $codeVal => $codeLabel)
+                                                <option value="{{ $codeVal }}" {{ $selectedPhoneCode === $codeVal ? 'selected' : '' }}>{{ $codeLabel }}</option>
+                                            @endforeach
+                                        </select>
+                                        <input id="employer_phone"
+                                               name="phone"
+                                               type="tel"
+                                               inputmode="tel"
+                                               value="{{ $oldLocalPhone }}"
+                                               :required="role === 'employer'"
+                                               :disabled="role !== 'employer'"
+                                               autocomplete="tel-national"
+                                               placeholder="917 000 0000"
+                                               class="h-full min-w-0 flex-1 border-0 bg-transparent px-3 text-base text-primary-dark placeholder:text-[#94A3B8] focus:outline-none focus:ring-0">
+                                    </div>
                                     @error('phone')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
                                 </div>
                             </div>
@@ -570,61 +647,221 @@
                         </div>
                     </div>
 
-                    {{-- Employer Step 1: Chopped Headquarters Address & Terms --}}
+                    {{-- Employer Step 1: Office / Branch Toggle, Chopped Address & Main HQ --}}
                     <fieldset x-show="role === 'employer' && step === 1" x-cloak :disabled="role !== 'employer'" class="flex flex-col gap-4 border-0 p-0 m-0">
-                        <div>
-                            <h3 class="text-sm font-bold text-primary-dark">Headquarters Address</h3>
-                            <p class="text-xs text-body-muted mt-0.5">Provide your main company address. Additional branch addresses can be added anytime in your Company Profile.</p>
+                        <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors"
+                               :class="employerIsBranch ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-[#CBD5E1] bg-slate-50/70 hover:bg-slate-50'">
+                            <input id="employer_is_branch_office"
+                                   type="checkbox"
+                                   name="is_branch_office"
+                                   value="1"
+                                   x-model="employerIsBranch"
+                                   @change="$nextTick(() => updateState())"
+                                   class="mt-0.5 h-4 w-4 rounded border-[#CBD5E1] text-primary focus:ring-primary shrink-0">
+                            <div>
+                                <p class="text-sm font-bold text-primary-dark">Registering as a branch or regional office</p>
+                                <p class="text-xs text-body-muted mt-0.5">
+                                    Check this if your office hires independently under a separate Philippine or overseas Main Headquarters.
+                                </p>
+                            </div>
+                        </label>
+
+                        {{-- Section 1: Operating Branch (if toggle checked) OR Main Headquarters (if single-site) --}}
+                        <div class="rounded-xl border border-[#CBD5E1] bg-white p-4 space-y-3.5">
+                            <div>
+                                <h3 class="text-sm font-bold text-primary-dark"
+                                    x-text="employerIsBranch ? '1. Your Branch / Hiring Office Address' : 'Main Headquarters / Primary Office Address'">
+                                    Main Headquarters / Primary Office Address
+                                </h3>
+                                <p class="text-xs text-body-muted mt-0.5"
+                                   x-text="employerIsBranch ? 'Enter the local branch or site that this account manages for recruitment.' : 'Provide your main company address. Additional branch addresses can be added anytime in your Company Profile.'">
+                                    Provide your main company address. Additional branch addresses can be added anytime in your Company Profile.
+                                </p>
+                            </div>
+
+                            <div x-show="employerIsBranch" x-cloak>
+                                <label for="employer_branch_name" class="mb-1.5 block text-sm font-semibold text-primary-dark">
+                                    Branch / Site Name <span class="text-[#B3261E]">*</span>
+                                </label>
+                                <div class="relative">
+                                    <input id="employer_branch_name"
+                                           name="branch_name"
+                                           type="text"
+                                           value="{{ old('branch_name') }}"
+                                           :disabled="role !== 'employer' || !employerIsBranch"
+                                           :required="role === 'employer' && employerIsBranch"
+                                           @input="updateState()"
+                                           placeholder="e.g. Zamboanga City Branch or Philippine Main Office — BGC"
+                                           class="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-9 text-sm text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                </div>
+                                @error('branch_name')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                            </div>
+
+                            <div>
+                                <label for="employer_street_address" class="mb-1.5 block text-sm font-semibold text-primary-dark">Building / Floor / Street Address</label>
+                                <div class="relative">
+                                    <input id="employer_street_address" name="street_address" type="text" value="{{ old('street_address') }}" placeholder="e.g. 12F Inclusion Tower, Ayala Ave."
+                                           class="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-9 text-sm text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                </div>
+                                @error('street_address')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <div>
+                                    <label for="employer_country" class="mb-1.5 block text-sm font-semibold text-primary-dark">Country</label>
+                                    <input id="employer_country" name="country" type="text" value="{{ old('country', 'Philippines') }}"
+                                           class="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-sm text-primary-dark focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                    @error('country')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                                </div>
+                                <div>
+                                    <label for="employer_province" class="mb-1.5 block text-sm font-semibold text-primary-dark">Province <span class="text-[#B3261E]">*</span></label>
+                                    <div class="relative">
+                                        <input id="employer_province" name="province" type="text" list="psgc-provinces-list" value="{{ old('province') }}" :required="role === 'employer'" @input="updateState()" @change="updateState()" placeholder="e.g. Metro Manila"
+                                               class="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-8 text-sm text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                    </div>
+                                    @error('province')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                                </div>
+                                <div>
+                                    <label for="employer_city" class="mb-1.5 block text-sm font-semibold text-primary-dark">City / Municipality <span class="text-[#B3261E]">*</span></label>
+                                    <div class="relative">
+                                        <input id="employer_city" name="city" type="text" list="psgc-cities-list" value="{{ old('city') }}" :required="role === 'employer'" @input="syncEmployerCity()" @change="syncEmployerCity()" placeholder="e.g. Makati City"
+                                               class="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-8 text-sm text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                    </div>
+                                    @error('city')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <div class="sm:col-span-2">
+                                    <label for="employer_barangay" class="mb-1.5 block text-sm font-semibold text-primary-dark">Barangay</label>
+                                    <div class="relative">
+                                        <input id="employer_barangay" name="barangay" type="text" value="{{ old('barangay') }}" placeholder="e.g. Barangay San Lorenzo"
+                                               class="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-8 text-sm text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                    </div>
+                                    @error('barangay')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                                </div>
+                                <div>
+                                    <label for="employer_zip_code" class="mb-1.5 block text-sm font-semibold text-primary-dark">Zip code</label>
+                                    <input id="employer_zip_code" name="zip_code" type="text" value="{{ old('zip_code') }}" placeholder="e.g. 1223"
+                                           class="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-sm text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                    @error('zip_code')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                                </div>
+                            </div>
                         </div>
 
-                        <div>
-                            <label for="employer_street_address" class="mb-1.5 block text-sm font-semibold text-primary-dark">Building / Floor / Street Address</label>
-                            <div class="relative">
-                                <input id="employer_street_address" name="street_address" type="text" value="{{ old('street_address') }}" placeholder="e.g. 12F Inclusion Tower, Ayala Ave."
-                                       class="h-12 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-9 text-base text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                        {{-- Section 2: Main Headquarters / Parent Office (Shown when registering as a branch) --}}
+                        <div x-show="employerIsBranch" x-cloak class="rounded-xl border border-primary/30 bg-primary-tint/25 p-4 space-y-3.5">
+                            <div>
+                                <h3 class="text-sm font-bold text-primary-dark">2. Main Headquarters / Principal Office</h3>
+                                <p class="text-xs text-body-muted mt-0.5">
+                                    Provide your registered parent Head Office (Philippine or overseas Global HQ) for corporate and tax compliance reference.
+                                </p>
                             </div>
-                            @error('street_address')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
-                        </div>
 
-                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <div>
-                                <label for="employer_country" class="mb-1.5 block text-sm font-semibold text-primary-dark">Country</label>
-                                <input id="employer_country" name="country" type="text" value="{{ old('country', 'Philippines') }}"
-                                       class="h-12 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-base text-primary-dark focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
-                                @error('country')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
-                            </div>
-                            <div>
-                                <label for="employer_province" class="mb-1.5 block text-sm font-semibold text-primary-dark">Province <span class="text-[#B3261E]">*</span></label>
+                                <label for="employer_hq_name" class="mb-1.5 block text-sm font-semibold text-primary-dark">
+                                    Main Headquarters / Parent Entity Name <span class="text-[#B3261E]">*</span>
+                                </label>
                                 <div class="relative">
-                                    <input id="employer_province" name="province" type="text" list="psgc-provinces-list" value="{{ old('province') }}" :required="role === 'employer'" @input="updateState()" @change="updateState()" placeholder="e.g. Metro Manila"
-                                           class="h-12 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-8 text-base text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                    <input id="employer_hq_name"
+                                           name="headquarters_name"
+                                           type="text"
+                                           value="{{ old('headquarters_name') }}"
+                                           :disabled="role !== 'employer' || !employerIsBranch"
+                                           :required="role === 'employer' && employerIsBranch"
+                                           @input="updateState()"
+                                           placeholder="e.g. Acme Corp. — Makati Head Office or Acme Global Inc. (Singapore)"
+                                           class="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-9 text-sm text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
                                 </div>
-                                @error('province')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                                @error('headquarters_name')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
                             </div>
-                            <div>
-                                <label for="employer_city" class="mb-1.5 block text-sm font-semibold text-primary-dark">City / Municipality <span class="text-[#B3261E]">*</span></label>
-                                <div class="relative">
-                                    <input id="employer_city" name="city" type="text" list="psgc-cities-list" value="{{ old('city') }}" :required="role === 'employer'" @input="syncEmployerCity()" @change="syncEmployerCity()" placeholder="e.g. Makati City"
-                                           class="h-12 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-8 text-base text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
-                                </div>
-                                @error('city')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
-                            </div>
-                        </div>
 
-                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                            <div class="sm:col-span-2">
-                                <label for="employer_barangay" class="mb-1.5 block text-sm font-semibold text-primary-dark">Barangay</label>
-                                <div class="relative">
-                                    <input id="employer_barangay" name="barangay" type="text" value="{{ old('barangay') }}" placeholder="e.g. Barangay San Lorenzo"
-                                           class="h-12 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-8 text-base text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
-                                </div>
-                                @error('barangay')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
-                            </div>
                             <div>
-                                <label for="employer_zip_code" class="mb-1.5 block text-sm font-semibold text-primary-dark">Zip code</label>
-                                <input id="employer_zip_code" name="zip_code" type="text" value="{{ old('zip_code') }}" placeholder="e.g. 1223"
-                                       class="h-12 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-base text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
-                                @error('zip_code')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                                <label for="employer_hq_street_address" class="mb-1.5 block text-sm font-semibold text-primary-dark">Main HQ Street / Building Address</label>
+                                <div class="relative">
+                                    <input id="employer_hq_street_address"
+                                           name="hq_street_address"
+                                           type="text"
+                                           value="{{ old('hq_street_address') }}"
+                                           :disabled="role !== 'employer' || !employerIsBranch"
+                                           placeholder="e.g. One Raffles Place / 25F Ayala Tower One"
+                                           class="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-9 text-sm text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                </div>
+                                @error('hq_street_address')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <div>
+                                    <label for="employer_hq_country" class="mb-1.5 block text-sm font-semibold text-primary-dark">Country <span class="text-[#B3261E]">*</span></label>
+                                    <input id="employer_hq_country"
+                                           name="hq_country"
+                                           type="text"
+                                           value="{{ old('hq_country', 'Philippines') }}"
+                                           :disabled="role !== 'employer' || !employerIsBranch"
+                                           :required="role === 'employer' && employerIsBranch"
+                                           @input="updateState()"
+                                           placeholder="e.g. Philippines or Singapore"
+                                           class="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-sm text-primary-dark focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                    @error('hq_country')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                                </div>
+                                <div>
+                                    <label for="employer_hq_province" class="mb-1.5 block text-sm font-semibold text-primary-dark">Province / State</label>
+                                    <div class="relative">
+                                        <input id="employer_hq_province"
+                                               name="hq_province"
+                                               type="text"
+                                               list="psgc-provinces-list"
+                                               value="{{ old('hq_province') }}"
+                                               :disabled="role !== 'employer' || !employerIsBranch"
+                                               placeholder="e.g. Metro Manila / California"
+                                               class="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-8 text-sm text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                    </div>
+                                    @error('hq_province')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                                </div>
+                                <div>
+                                    <label for="employer_hq_city" class="mb-1.5 block text-sm font-semibold text-primary-dark">City <span class="text-[#B3261E]">*</span></label>
+                                    <div class="relative">
+                                        <input id="employer_hq_city"
+                                               name="hq_city"
+                                               type="text"
+                                               list="psgc-cities-list"
+                                               value="{{ old('hq_city') }}"
+                                               :disabled="role !== 'employer' || !employerIsBranch"
+                                               :required="role === 'employer' && employerIsBranch"
+                                               @input="syncEmployerHqCity()"
+                                               @change="syncEmployerHqCity()"
+                                               placeholder="e.g. Makati City / Tokyo"
+                                               class="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-8 text-sm text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                    </div>
+                                    @error('hq_city')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <div class="sm:col-span-2">
+                                    <label for="employer_hq_barangay" class="mb-1.5 block text-sm font-semibold text-primary-dark">Barangay / District <span class="text-xs font-normal text-body-muted">(Optional)</span></label>
+                                    <div class="relative">
+                                        <input id="employer_hq_barangay"
+                                               name="hq_barangay"
+                                               type="text"
+                                               value="{{ old('hq_barangay') }}"
+                                               :disabled="role !== 'employer' || !employerIsBranch"
+                                               placeholder="e.g. Legazpi Village"
+                                               class="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-8 text-sm text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                    </div>
+                                    @error('hq_barangay')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                                </div>
+                                <div>
+                                    <label for="employer_hq_zip_code" class="mb-1.5 block text-sm font-semibold text-primary-dark">Zip / Postal Code</label>
+                                    <input id="employer_hq_zip_code"
+                                           name="hq_zip_code"
+                                           type="text"
+                                           value="{{ old('hq_zip_code') }}"
+                                           :disabled="role !== 'employer' || !employerIsBranch"
+                                           placeholder="e.g. 1229"
+                                           class="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-sm text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                    @error('hq_zip_code')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                                </div>
                             </div>
                         </div>
 
@@ -780,11 +1017,11 @@
 
                         <div class="space-y-2">
                             <div class="grid grid-cols-1 gap-3" :class="candidateDocType === 'both' ? 'sm:grid-cols-2' : ''">
-                                <div>
+                                <div class="flex flex-col">
                                     <label for="pwd_id_number" class="mb-1.5 block text-sm font-semibold text-primary-dark">
                                         <span x-text="candidateDocType === 'medical_certificate' ? 'Medical Certificate / PRC License Ref. No.' : 'PWD ID Card Number'">PWD ID or Medical Certificate Number</span> <span class="text-[#B3261E]">*</span>
                                     </label>
-                                    <div class="relative">
+                                    <div class="relative mt-auto">
                                         <input id="pwd_id_number" name="pwd_id_number" type="text" value="{{ old('pwd_id_number') }}" :required="role === 'candidate'" @input="updateState()"
                                                :placeholder="candidateDocType === 'medical_certificate' ? 'e.g. MED-2026-001 / PRC-123456' : 'e.g. 12-3456-7890'"
                                                class="h-12 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-9 text-base text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
@@ -792,11 +1029,11 @@
                                     @error('pwd_id_number')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
                                 </div>
 
-                                <div x-show="candidateDocType === 'both'" x-cloak>
+                                <div x-show="candidateDocType === 'both'" x-cloak class="flex flex-col">
                                     <label for="medical_certificate_number" class="mb-1.5 block text-sm font-semibold text-primary-dark">
                                         Med Cert / PRC Ref. No. <span class="text-xs font-normal text-body-muted">(Optional)</span>
                                     </label>
-                                    <div class="relative">
+                                    <div class="relative mt-auto">
                                         <input id="medical_certificate_number" name="medical_certificate_number" type="text" value="{{ old('medical_certificate_number') }}" :disabled="role !== 'candidate' || candidateDocType !== 'both'"
                                                placeholder="e.g. MED-2026-001 / PRC-123456"
                                                class="h-12 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 pr-9 text-base text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
@@ -817,21 +1054,29 @@
                         </div>
 
                         <div class="grid grid-cols-1 gap-3" :class="candidateDocType === 'both' ? 'sm:grid-cols-2' : ''">
-                            <div x-show="candidateDocType === 'pwd_id' || candidateDocType === 'both'">
-                                <label for="pwd_id_file" class="mb-1.5 block text-sm font-semibold text-primary-dark">
-                                    Upload PWD ID Card (Photo / PDF)
+                            <div x-show="candidateDocType === 'pwd_id' || candidateDocType === 'both'"
+                                 class="flex flex-col rounded-xl border border-[#CBD5E1] bg-slate-50/70 p-3.5">
+                                <label for="pwd_id_file" class="mb-2 block text-sm font-semibold leading-snug text-primary-dark">
+                                    Upload PWD ID Card
+                                    <span class="mt-0.5 block text-xs font-normal text-body-muted">Photo or PDF (max 5 MB)</span>
                                 </label>
-                                <input id="pwd_id_file" name="pwd_id_file" type="file" accept=".jpg,.jpeg,.png,.pdf" :disabled="role !== 'candidate' || candidateDocType === 'medical_certificate'"
-                                       class="block w-full text-sm text-primary-dark file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-white">
+                                <div class="mt-auto pt-1">
+                                    <input id="pwd_id_file" name="pwd_id_file" type="file" accept=".jpg,.jpeg,.png,.pdf" :disabled="role !== 'candidate' || candidateDocType === 'medical_certificate'"
+                                           class="block w-full text-xs text-body-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-primary file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-primary-dark">
+                                </div>
                                 @error('pwd_id_file')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
                             </div>
 
-                            <div x-show="candidateDocType === 'medical_certificate' || candidateDocType === 'both'" x-cloak>
-                                <label for="medical_certificate_file" class="mb-1.5 block text-sm font-semibold text-primary-dark">
-                                    Upload Medical Certificate (Photo / PDF)
+                            <div x-show="candidateDocType === 'medical_certificate' || candidateDocType === 'both'" x-cloak
+                                 class="flex flex-col rounded-xl border border-[#CBD5E1] bg-slate-50/70 p-3.5">
+                                <label for="medical_certificate_file" class="mb-2 block text-sm font-semibold leading-snug text-primary-dark">
+                                    Upload Medical Certificate
+                                    <span class="mt-0.5 block text-xs font-normal text-body-muted">Photo or PDF (max 5 MB)</span>
                                 </label>
-                                <input id="medical_certificate_file" name="medical_certificate_file" type="file" accept=".jpg,.jpeg,.png,.pdf" :disabled="role !== 'candidate' || candidateDocType === 'pwd_id'"
-                                       class="block w-full text-sm text-primary-dark file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-white">
+                                <div class="mt-auto pt-1">
+                                    <input id="medical_certificate_file" name="medical_certificate_file" type="file" accept=".jpg,.jpeg,.png,.pdf" :disabled="role !== 'candidate' || candidateDocType === 'pwd_id'"
+                                           class="block w-full text-xs text-body-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-primary file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-primary-dark">
+                                </div>
                                 @error('medical_certificate_file')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
                             </div>
                         </div>
@@ -872,7 +1117,8 @@
             const fields = document.querySelectorAll('input[name], select[name]');
             const validate = function (el) {
                 if (el.disabled || el.closest('[disabled]')) {
-                    const existing = el.parentElement.querySelector('.client-error');
+                    const grp = el.parentElement && (el.parentElement.classList.contains('relative') || el.parentElement.classList.contains('phone-input-group')) ? el.parentElement.parentElement : el.parentElement;
+                    const existing = grp ? grp.querySelector('.client-error') : null;
                     if (existing) existing.remove();
                     return;
                 }
@@ -883,7 +1129,7 @@
                     msg = 'This field is required.';
                 } else if (name === 'email' && val && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
                     msg = 'Please enter a valid email address.';
-                } else if (name === 'phone' && val && val.length < 7) {
+                } else if (name === 'phone' && val && val.replace(/\D/g, '').length < 7) {
                     msg = 'Please enter a valid phone number (at least 7 digits).';
                 } else if (name === 'password' && val && val.length < 8) {
                     msg = 'Password must be at least 8 characters.';
@@ -906,7 +1152,7 @@
                 } else if ((name === 'pwd_id_number' || name === 'company_name' || (el.hasAttribute('required') && (name === 'first_name' || name === 'last_name'))) && val === '') {
                     msg = 'This field is required.';
                 }
-                const anchor = el.parentElement && el.parentElement.classList.contains('relative') ? el.parentElement : el;
+                const anchor = el.parentElement && (el.parentElement.classList.contains('relative') || el.parentElement.classList.contains('phone-input-group')) ? el.parentElement : el;
                 const container = anchor.parentElement || el.parentElement;
                 const span = container.querySelector('.client-error');
                 if (msg) {

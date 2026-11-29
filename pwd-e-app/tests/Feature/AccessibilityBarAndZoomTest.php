@@ -53,7 +53,7 @@ test('employer, candidate, and admin portals render unified single-row accessibi
 
         $response->assertOk()
             ->assertSee('a11y-utility-bar', false)
-            ->assertSee('lg:flex-nowrap', false)
+            ->assertDontSee('lg:flex-nowrap', false)
             ->assertSee('window.__pwdeInitialScale = scale;', false)
             ->assertSee('applyScale();', false)
             ->assertSee('Accessibility')

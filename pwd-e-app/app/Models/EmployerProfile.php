@@ -13,6 +13,9 @@ class EmployerProfile extends Model
         'user_id',
         'company_name',
         'company_type',
+        'is_branch_office',
+        'branch_name',
+        'headquarters_name',
         'business_permit_number',
         'business_permit_path',
         'contact_phone',
@@ -34,6 +37,7 @@ class EmployerProfile extends Model
     ];
 
     protected $casts = [
+        'is_branch_office' => 'boolean',
         'verified_at' => 'datetime',
         'workforce_updated_at' => 'datetime',
         'matrix_completed_at' => 'datetime',

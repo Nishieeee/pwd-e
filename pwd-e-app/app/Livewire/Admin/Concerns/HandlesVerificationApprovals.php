@@ -125,6 +125,9 @@ trait HandlesVerificationApprovals
                         'status' => 'active',
                         'verified_at' => now(),
                     ]);
+                    if ($vr->type === 'business_permit' && $vr->user->employerProfile) {
+                        $vr->user->employerProfile->update(['verified_at' => now()]);
+                    }
                     $vr->user->notify(new VerificationStatusUpdated('approved'));
                 }
 

@@ -78,7 +78,9 @@ class Create extends Component
         }
 
         if ($employerProfile) {
-            $defaultBranch = $employerProfile->branches()->first();
+            $defaultBranch = ($employerProfile->is_branch_office && $employerProfile->branch_name)
+                ? ($employerProfile->branches()->where('name', $employerProfile->branch_name)->first() ?? $employerProfile->branches()->first())
+                : $employerProfile->branches()->first();
             if ($defaultBranch) {
                 $this->employer_branch_id = $defaultBranch->id;
                 $this->applyBranchLocation($defaultBranch);

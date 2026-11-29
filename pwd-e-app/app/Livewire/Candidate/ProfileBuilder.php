@@ -282,13 +282,15 @@ class ProfileBuilder extends Component
         $this->headline = trim((string) ($profile->headline ?? ''));
         $this->bio = trim((string) ($profile->bio ?? ''));
 
-        // Work Experiences (Start Year & End Year + Present toggle)
+        // Work Experiences (Month & Year + Present toggle)
         $existingExperiences = $profile->workExperiences()->get();
         if ($existingExperiences->isNotEmpty()) {
             $this->experiences = $existingExperiences->map(fn ($exp) => [
                 'job_title' => trim((string) $exp->job_title),
                 'company_name' => trim((string) $exp->company_name),
+                'start_month' => $exp->start_date ? $exp->start_date->format('m') : '',
                 'start_year' => $exp->start_date ? $exp->start_date->format('Y') : '',
+                'end_month' => $exp->is_current ? '' : ($exp->end_date ? $exp->end_date->format('m') : ''),
                 'end_year' => $exp->is_current ? '' : ($exp->end_date ? $exp->end_date->format('Y') : ''),
                 'is_current' => (bool) $exp->is_current,
                 'description' => trim((string) ($exp->description ?? '')),
@@ -298,7 +300,9 @@ class ProfileBuilder extends Component
                 [
                     'job_title' => '',
                     'company_name' => '',
+                    'start_month' => '',
                     'start_year' => '',
+                    'end_month' => '',
                     'end_year' => '',
                     'is_current' => false,
                     'description' => '',
@@ -538,7 +542,9 @@ class ProfileBuilder extends Component
         $this->experiences[] = [
             'job_title' => '',
             'company_name' => '',
+            'start_month' => '',
             'start_year' => '',
+            'end_month' => '',
             'end_year' => '',
             'is_current' => false,
             'description' => '',
@@ -558,6 +564,7 @@ class ProfileBuilder extends Component
         if (isset($this->experiences[$index])) {
             $this->experiences[$index]['is_current'] = ! ($this->experiences[$index]['is_current'] ?? false);
             if ($this->experiences[$index]['is_current']) {
+                $this->experiences[$index]['end_month'] = '';
                 $this->experiences[$index]['end_year'] = '';
             }
         }
@@ -655,20 +662,22 @@ class ProfileBuilder extends Component
     public function updatedCustomResumeUpload(): void
     {
         if ($this->customResumeUpload) {
-            $filename = $this->customResumeUpload->getClientOriginalName();
-            $storedPath = $this->customResumeUpload->storeAs('resumes', $filename, 'public');
+            $upload = $this->customResumeUpload;
+            $this->customResumeUpload = null;
+
+            $filename = $upload->getClientOriginalName();
+            $parser = app(\App\Services\Resume\ResumeParserService::class);
+            $parsed = $parser->parse($upload, $filename);
+
+            $storedPath = $upload->storeAs('resumes', $filename, 'public');
             $this->resumePdfPath = $storedPath;
             $this->resumeFilename = $filename;
-            $sizeKb = max(1, (int) round($this->customResumeUpload->getSize() / 1024));
+            $sizeKb = max(1, (int) round($upload->getSize() / 1024));
             $this->resumeFileSize = $sizeKb.' KB';
             $this->hasCustomUploadedResume = true;
 
-            // REV-11: If Standard Typing was not used / profile fields are empty, auto-read the uploaded résumé!
-            if ($this->inputMode !== 'standard' || $this->isStandardTypingUnpopulated()) {
-                $parser = app(\App\Services\Resume\ResumeParserService::class);
-                $parsed = $parser->parse($this->customResumeUpload, $filename);
-                $this->applyParsedResumeData($parsed, $filename, $storedPath, $this->resumeFileSize, false, true);
-            }
+            $this->applyParsedResumeData($parsed, $filename, $storedPath, $this->resumeFileSize, false, false);
+            $this->persistProfileData();
         }
     }
 
@@ -842,6 +851,12 @@ class ProfileBuilder extends Component
 
     public function getValidExperiences(): array
     {
+        $monthNames = [
+            '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
+            '05' => 'May', '06' => 'Jun', '07' => 'Jul', '08' => 'Aug',
+            '09' => 'Sep', '10' => 'Oct', '11' => 'Nov', '12' => 'Dec',
+        ];
+
         $valid = [];
         foreach ($this->experiences as $exp) {
             $title = trim((string) ($exp['job_title'] ?? ''));
@@ -850,15 +865,40 @@ class ProfileBuilder extends Component
                 continue;
             }
 
+            $rawStartMonth = preg_replace('/[^0-9]/', '', (string) ($exp['start_month'] ?? ''));
+            $startMonth = ($rawStartMonth !== '' && (int) $rawStartMonth >= 1 && (int) $rawStartMonth <= 12)
+                ? str_pad((string) (int) $rawStartMonth, 2, '0', STR_PAD_LEFT)
+                : '';
+
+            $rawEndMonth = preg_replace('/[^0-9]/', '', (string) ($exp['end_month'] ?? ''));
+            $endMonth = ($rawEndMonth !== '' && (int) $rawEndMonth >= 1 && (int) $rawEndMonth <= 12)
+                ? str_pad((string) (int) $rawEndMonth, 2, '0', STR_PAD_LEFT)
+                : '';
+
             $startYear = preg_replace('/[^0-9]/', '', (string) ($exp['start_year'] ?? ''));
             $endYear = preg_replace('/[^0-9]/', '', (string) ($exp['end_year'] ?? ''));
+            $cleanStartYear = strlen($startYear) === 4 ? $startYear : '';
+            $cleanEndYear = strlen($endYear) === 4 ? $endYear : '';
             $isCurrent = ! empty($exp['is_current']);
+
+            $startLabel = $cleanStartYear !== ''
+                ? (($startMonth !== '' && isset($monthNames[$startMonth])) ? $monthNames[$startMonth].' '.$cleanStartYear : $cleanStartYear)
+                : '';
+            $endLabel = $isCurrent
+                ? 'Present'
+                : ($cleanEndYear !== ''
+                    ? (($endMonth !== '' && isset($monthNames[$endMonth])) ? $monthNames[$endMonth].' '.$cleanEndYear : $cleanEndYear)
+                    : '');
 
             $valid[] = [
                 'job_title' => $title,
                 'company_name' => $company,
-                'start_year' => strlen($startYear) === 4 ? $startYear : '',
-                'end_year' => $isCurrent ? 'Present' : (strlen($endYear) === 4 ? $endYear : ''),
+                'start_month' => $startMonth,
+                'start_year' => $cleanStartYear,
+                'end_month' => $isCurrent ? '' : $endMonth,
+                'end_year' => $isCurrent ? 'Present' : $cleanEndYear,
+                'start_label' => $startLabel,
+                'end_label' => $endLabel,
                 'is_current' => $isCurrent,
                 'description' => trim((string) ($exp['description'] ?? '')),
             ];
@@ -1314,7 +1354,9 @@ class ProfileBuilder extends Component
 
                 $blockTop = $y + 8.0;
                 $roleTitle = $exp['job_title'] ?: 'Professional Role';
-                $period = trim(($exp['start_year'] ?: '').(($exp['start_year'] && $exp['end_year']) ? ' - ' : '').($exp['end_year'] ?: ''));
+                $startDisp = $exp['start_label'] ?? $exp['start_year'] ?? '';
+                $endDisp = $exp['end_label'] ?? $exp['end_year'] ?? '';
+                $period = trim(($startDisp ?: '').(($startDisp && $endDisp) ? ' - ' : '').($endDisp ?: ''));
 
                 $drawText($roleTitle, 52.0, $y, '/F2', 10.0, '0.102 0.157 0.251');
                 if ($period !== '') {
@@ -1673,18 +1715,24 @@ class ProfileBuilder extends Component
         $profile->workExperiences()->delete();
         foreach ($this->getValidExperiences() as $exp) {
             $startYear = (int) ($exp['start_year'] ?: date('Y'));
+            $startMonth = (! empty($exp['start_month']) && (int) $exp['start_month'] >= 1 && (int) $exp['start_month'] <= 12)
+                ? (int) $exp['start_month']
+                : 1;
             $isCurrent = (bool) $exp['is_current'];
             $endYear = ! $isCurrent && ! empty($exp['end_year']) && is_numeric($exp['end_year'])
                 ? (int) $exp['end_year']
                 : null;
+            $endMonth = (! $isCurrent && ! empty($exp['end_month']) && (int) $exp['end_month'] >= 1 && (int) $exp['end_month'] <= 12)
+                ? (int) $exp['end_month']
+                : 1;
 
             CandidateWorkExperience::create([
                 'candidate_profile_id' => $profile->id,
                 'job_title' => $exp['job_title'] ?: 'Professional Role',
                 'company_name' => $exp['company_name'] ?: 'Employer',
                 'location' => $this->city,
-                'start_date' => Carbon::createFromDate(max(1970, $startYear), 1, 1),
-                'end_date' => $endYear ? Carbon::createFromDate(max(1970, $endYear), 1, 1) : null,
+                'start_date' => Carbon::createFromDate(max(1970, $startYear), $startMonth, 1),
+                'end_date' => $endYear ? Carbon::createFromDate(max(1970, $endYear), $endMonth, 1) : null,
                 'is_current' => $isCurrent,
                 'description' => $exp['description'] ?: null,
             ]);
@@ -1787,7 +1835,7 @@ class ProfileBuilder extends Component
 
     public function loadSampleResume(): void
     {
-        $sampleText = "Jhon Clein Pagarogan\nSoftware Engineer & Web Developer\nAyala, Zamboanga City, Philippines\nEmail: pagaroganjhonclein@gmail.com\nPhone: +63 96 9468 5197\n\nProfessional Summary:\nA software engineer specializing in accessible web development, dashboard design, and inclusive user experiences.\n\nSkills:\nHTML, CSS, JavaScript, Data Entry, Customer Service, Accessibility\n\nEducation:\nTertiary (College / University)\nWestern Mindanao State University\nBachelor of Science in Computer Science\nClass of 2025\n\nWork Experience:\nSoftware Engineer Intern at AKA (2024 - Present)\nDesigned and developed ERP systems and dashboards with WCAG 2.1 AA accessibility.\n\nAccommodations:\nWheelchair Ramp Access, Accessible Restroom, Screen Reader Compatibility";
+        $sampleText = "Jhon Clein Pagarogan\nSoftware Engineer & Web Developer\nAddress: Purok 4, Ayala, Zamboanga City, Philippines\nEmail: pagaroganjhonclein@gmail.com\nPhone: +63 96 9468 5197\n\nProfessional Summary:\nA software engineer specializing in accessible web development, dashboard design, and inclusive user experiences.\n\nSkills:\nHTML, CSS, JavaScript, Data Entry, Customer Service, Accessibility\n\nEducation:\nTertiary (College / University)\nWestern Mindanao State University\nBachelor of Science in Computer Science\nClass of 2025\n\nWork Experience:\nSoftware Engineer Intern at AKA (2024 - Present)\nDesigned and developed ERP systems and dashboards with WCAG 2.1 AA accessibility.\n\nTrainings & Seminars:\n- DICT Digital Jobs Web Accessibility Bootcamp - DICT Region IX (2025)\n- Inclusive Workplace Readiness Seminar - DOLE / PESO (2024)\n\nCertifications:\n- Computer Systems Servicing NC II - TESDA (2024)\n\nAccommodations:\nWheelchair Ramp Access, Accessible Restroom, Screen Reader Compatibility";
 
         $parser = app(\App\Services\Resume\ResumeParserService::class);
         $parsed = $parser->extractProfileData($sampleText, 'Sample_Resume_Jhon_Clein.pdf');
@@ -1815,6 +1863,12 @@ class ProfileBuilder extends Component
         if (! empty($parsed['phone']) && (! $onlyFillEmpty || trim($this->phone) === '')) {
             $this->phone = $parsed['phone'];
         }
+        if (! empty($parsed['address']) && (! $onlyFillEmpty || trim($this->address) === '')) {
+            $this->address = $parsed['address'];
+        }
+        if (! empty($parsed['province']) && (! $onlyFillEmpty || trim($this->province) === '')) {
+            $this->province = $parsed['province'];
+        }
         if (! empty($parsed['city']) && (! $onlyFillEmpty || trim($this->city) === '')) {
             $this->city = $parsed['city'];
             $this->locationCityId = $parsed['location_city_id'];
@@ -1840,6 +1894,18 @@ class ProfileBuilder extends Component
         }
         if (! empty($parsed['skills'])) {
             $this->selectedSkills = array_values(array_unique(array_merge($this->selectedSkills, $parsed['skills'])));
+            if (Schema::hasTable('skill_options')) {
+                $nextOrder = (int) SkillOption::max('sort_order') + 1;
+                foreach ($this->selectedSkills as $skillLabel) {
+                    $cleanLabel = trim((string) $skillLabel);
+                    if ($cleanLabel !== '') {
+                        SkillOption::firstOrCreate(
+                            ['name' => $cleanLabel],
+                            ['category' => 'custom', 'sort_order' => $nextOrder++]
+                        );
+                    }
+                }
+            }
         }
         if (! empty($parsed['spoken_languages'])) {
             $this->spokenLanguages = array_values(array_unique(array_merge($this->spokenLanguages, $parsed['spoken_languages'])));

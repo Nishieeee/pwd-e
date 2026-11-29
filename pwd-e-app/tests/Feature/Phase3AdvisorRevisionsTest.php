@@ -52,7 +52,7 @@ test('uploading a resume in profile builder when standard typing is skipped auto
         'HTML, CSS, JavaScript, Accessibility',
         '',
         'Work Experience:',
-        'Frontend Developer Intern at Inclusive Tech PH (2024 - Present)',
+        'Frontend Developer Intern at Inclusive Tech PH (Feb 2026 - Jun 2026)',
         'Built accessible portals and semantic components.',
         '',
         'Trainings & Seminars:',
@@ -74,17 +74,24 @@ test('uploading a resume in profile builder when standard typing is skipped auto
 
     expect($component->get('selectedSkills'))->toContain('HTML', 'JavaScript', 'Accessibility')
         ->and($component->get('experiences'))->not->toBeEmpty()
+        ->and($component->get('experiences.0.start_month'))->toBe('02')
+        ->and($component->get('experiences.0.start_year'))->toBe('2026')
+        ->and($component->get('experiences.0.end_month'))->toBe('06')
+        ->and($component->get('experiences.0.end_year'))->toBe('2026')
         ->and($component->get('trainings'))->toHaveCount(2)
         ->and($component->get('certificationsList'))->not->toBeEmpty();
 
-    // Saving persists trainings, TESDA certifications, and work experiences to DB
+    // Saving persists trainings, TESDA certifications, and month/year work experiences to DB
     $component->call('saveDraftAndExit')->assertHasNoErrors();
 
     $profile = CandidateProfile::where('user_id', $user->id)->firstOrFail();
+    $savedExp = $profile->workExperiences()->firstOrFail();
     expect($profile->trainings()->count())->toBe(2)
         ->and($profile->trainings()->pluck('title')->all())->toContain('DICT Digital Jobs Web Accessibility Bootcamp')
         ->and($profile->certifications()->where('category', 'certification')->count())->toBeGreaterThanOrEqual(2)
-        ->and($profile->workExperiences()->count())->toBe(1);
+        ->and($profile->workExperiences()->count())->toBe(1)
+        ->and($savedExp->start_date->format('Y-m'))->toBe('2026-02')
+        ->and($savedExp->end_date->format('Y-m'))->toBe('2026-06');
 
     // Digital profile renders Trainings, Seminars & Professional Certifications section
     $this->actingAs($user)

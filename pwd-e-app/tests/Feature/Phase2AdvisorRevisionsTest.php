@@ -118,12 +118,11 @@ test('role switcher requires destination account password and blocks switching o
         'linked_by_user_id' => $employer->id,
     ]);
 
-    // Header renders role switcher on employer & candidate dashboards
+    // Header renders role switcher when linked
     $this->actingAs($employer)
         ->get(route('dashboard'))
         ->assertOk()
-        ->assertSee('Switch to')
-        ->assertSee('Candidate');
+        ->assertSee('Switch to Candidate');
 
     // Shared employer user WITHOUT candidate's personal password CANNOT switch into HR's personal candidate profile
     Livewire::actingAs($employer)
@@ -153,6 +152,12 @@ test('role switcher requires destination account password and blocks switching o
         ->assertHasNoErrors();
 
     expect(AccountLink::count())->toBe(0);
+
+    // Once unlinked, header hides the Switch to Employer / Switch to Candidate button
+    $this->actingAs($candidate)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertDontSee('Switch to Employer');
 
     // Attempting to switch after unlink is immediately blocked even with the right password
     Livewire::actingAs($candidate)

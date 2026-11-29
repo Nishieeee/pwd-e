@@ -589,4 +589,6 @@
             </div>
         </div>
     @endif
+
+    @include('partials.employer-close-job-modal')
 </div>

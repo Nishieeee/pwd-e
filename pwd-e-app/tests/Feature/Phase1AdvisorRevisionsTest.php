@@ -283,3 +283,105 @@ test('validation rejects empty Other specifications, short phone numbers, and su
 
     expect(EmployerBranch::find($branch->id))->toBeNull();
 });
+
+test('register page provides +63 country code selector and registers dual pwd_id + medical_certificate credentials cleanly', function () {
+    \Illuminate\Support\Facades\Storage::fake('private');
+
+    $this->get(route('register'))
+        ->assertOk()
+        ->assertSee('PH +63')
+        ->assertSee('phone_country_code', false)
+        ->assertSee('Upload PWD ID Card')
+        ->assertSee('Upload Medical Certificate');
+
+    $pwdFile = \Illuminate\Http\UploadedFile::fake()->create('pwd-id.pdf', 120, 'application/pdf');
+    $medFile = \Illuminate\Http\UploadedFile::fake()->create('med-cert.pdf', 120, 'application/pdf');
+
+    $response = $this->post(route('register.store'), [
+        'role' => 'candidate',
+        'first_name' => 'Raymond',
+        'last_name' => 'Binx',
+        'email' => 'raymond.dual@example.com',
+        'phone_country_code' => '+63',
+        'phone' => '0969 468 5197',
+        'password' => 'Password123!',
+        'password_confirmation' => 'Password123!',
+        'date_of_birth' => '2002-10-30',
+        'disability_types' => ['Visual'],
+        'pwd_document_type' => 'both',
+        'pwd_id_number' => '13-7404-000-0098765',
+        'medical_certificate_number' => 'MED-2026-881',
+        'pwd_id_file' => $pwdFile,
+        'medical_certificate_file' => $medFile,
+        'consent' => '1',
+        'terms' => '1',
+    ]);
+
+    $response->assertSessionHasNoErrors()
+        ->assertRedirect(route('verification.notice'));
+
+    $user = User::where('email', 'raymond.dual@example.com')->firstOrFail();
+    $verification = \App\Models\VerificationRequest::where('user_id', $user->id)->firstOrFail();
+
+    expect($user->phone)->toBe('+639694685197')
+        ->and($user->pwd_document_type)->toBe('both')
+        ->and($verification->type)->toBe('both')
+        ->and($verification->document_path)->not->toBeNull()
+        ->and($verification->secondary_document_path)->not->toBeNull();
+});
+
+test('employer can register as a regional branch office with both local branch address and main headquarters info', function () {
+    $response = $this->post(route('register.store'), [
+        'role' => 'employer',
+        'company_name' => 'GlobalTech Philippines',
+        'company_type' => 'BPO / Multinational',
+        'industry' => 'BPO & Customer Experience',
+        'first_name' => 'Carla',
+        'last_name' => 'Mendoza',
+        'email' => 'zamboanga.hr@globaltech.test',
+        'phone_country_code' => '+63',
+        'phone' => '9175550199',
+        'password' => 'Password123!',
+        'password_confirmation' => 'Password123!',
+        'is_branch_office' => '1',
+        'branch_name' => 'Zamboanga Regional Hub',
+        'street_address' => '3F KCC Business Center, Gov. Camins Ave.',
+        'country' => 'Philippines',
+        'province' => 'Zamboanga del Sur',
+        'city' => 'Zamboanga City',
+        'barangay' => 'Camins',
+        'zip_code' => '7000',
+        'headquarters_name' => 'GlobalTech Asia Pte. Ltd. — Singapore HQ',
+        'hq_street_address' => '1 Raffles Place',
+        'hq_country' => 'Singapore',
+        'hq_city' => 'Singapore',
+        'hq_zip_code' => '048616',
+        'terms' => '1',
+    ]);
+
+    $response->assertSessionHasNoErrors()
+        ->assertRedirect(route('dashboard'));
+
+    $employer = User::where('email', 'zamboanga.hr@globaltech.test')->firstOrFail();
+    $profile = $employer->employerProfile->fresh();
+
+    expect($profile->is_branch_office)->toBeTrue()
+        ->and($profile->branch_name)->toBe('Zamboanga Regional Hub')
+        ->and($profile->headquarters_name)->toBe('GlobalTech Asia Pte. Ltd. — Singapore HQ')
+        ->and($profile->country)->toBe('Singapore')
+        ->and($profile->city)->toBe('Singapore')
+        ->and($profile->branches()->count())->toBe(2);
+
+    $hqBranch = $profile->branches()->where('is_headquarters', true)->firstOrFail();
+    $localBranch = $profile->branches()->where('is_headquarters', false)->firstOrFail();
+
+    expect($hqBranch->name)->toBe('GlobalTech Asia Pte. Ltd. — Singapore HQ')
+        ->and($hqBranch->country)->toBe('Singapore')
+        ->and($localBranch->name)->toBe('Zamboanga Regional Hub')
+        ->and($localBranch->city)->toBe('Zamboanga City');
+
+    Livewire::actingAs($employer)
+        ->test(JobCreate::class)
+        ->assertSet('employer_branch_id', $localBranch->id)
+        ->assertSet('city', 'Zamboanga City');
+});

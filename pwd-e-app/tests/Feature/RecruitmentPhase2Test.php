@@ -38,16 +38,18 @@ test('employers cannot access candidate portal routes', function () {
     $this->actingAs($employer)->get(route('candidate.applications'))->assertForbidden();
 });
 
-test('employers without business permit are blocked from job creation', function () {
+test('active onboarded employers can immediately access job creation without business permit gate', function () {
     $employer = User::factory()->verified()->create(['role' => 'employer']);
     EmployerProfile::create([
         'user_id' => $employer->id,
-        'company_name' => 'Unverified Firm',
+        'company_name' => 'Instant Onboarding Firm',
         'business_permit_number' => null,
         'business_permit_path' => null,
     ]);
 
-    $this->actingAs($employer)->get(route('employer.jobs.create'))->assertForbidden();
+    $this->actingAs($employer)
+        ->get(route('employer.jobs.create'))
+        ->assertOk();
 });
 
 test('verified employers with business permit can access job creation', function () {
