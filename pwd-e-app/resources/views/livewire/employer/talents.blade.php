@@ -306,33 +306,33 @@
                         @endif
 
                         {{-- Verified PWD Status Badge --}}
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
                             @if($isVerified)
-                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                    <svg class="size-3.5 text-emerald-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                                    <svg class="size-3.5 shrink-0 text-emerald-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
                                     <span>RA 10524 Verified</span>
                                 </span>
                             @else
-                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-700">
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-700 whitespace-nowrap">
                                     <span>Candidate Profile</span>
                                 </span>
                             @endif
 
                             @if($workCount > 0)
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary-tint text-primary-dark">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary-tint text-primary-dark whitespace-nowrap">
                                     {{ $workCount }} {{ Str::plural('Experience', $workCount) }}
                                 </span>
                             @endif
 
                             @if($candidate->relationLoaded('achievements') && $candidate->achievements->isNotEmpty())
-                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-200"
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-200 whitespace-nowrap"
                                       title="{{ $candidate->achievements->first()->title }}">
                                     <span>&#9733; {{ $candidate->achievements->count() }} {{ Str::plural('Award', $candidate->achievements->count()) }}</span>
                                 </span>
                             @endif
 
                             @if($existingApp = $candidate->applications?->first())
-                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-800 border border-blue-200" title="{{ __('Candidate applied for: ') . ($existingApp->jobPosting?->title ?? 'Position') }}">
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-800 border border-blue-200 whitespace-nowrap" title="{{ __('Candidate applied for: ') . ($existingApp->jobPosting?->title ?? 'Position') }}">
                                     ✓ {{ __('Applied') }}
                                 </span>
                             @endif

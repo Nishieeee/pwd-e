@@ -506,28 +506,29 @@
                     <h3 class="text-base font-bold text-[#1A2840]">Personal Identification</h3>
 
                     <!-- 2x2 Photo / Avatar Upload Field for Digital Bio-Data -->
-                    <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-                        <div class="flex items-center gap-5">
-                            <div class="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-primary-tint/40 text-primary border-2 border-primary-border flex items-center justify-center font-bold text-lg overflow-hidden shrink-0 shadow-2xs">
-                                <div wire:loading wire:target="avatarUpload" class="absolute inset-0 bg-black/50 flex items-center justify-center z-10">
-                                    <svg class="size-6 animate-spin text-white" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-                                </div>
-                                @if($avatarPath)
-                                    <img src="{{ Storage::url($avatarPath) }}" alt="Saved 2x2 Photo" class="w-full h-full object-cover">
-                                @elseif($avatarUpload)
-                                    <img src="{{ $avatarUpload->temporaryUrl() }}" alt="2x2 Photo Preview" class="w-full h-full object-cover">
-                                @else
-                                    <div class="flex flex-col items-center justify-center text-center p-1">
-                                        <span class="font-heading font-bold text-xl text-primary">{{ strtoupper(substr($firstName, 0, 1).substr($lastName, 0, 1)) ?: 'MS' }}</span>
-                                        <span class="text-[9px] uppercase font-bold text-primary tracking-wider mt-0.5">2x2 Photo</span>
-                                    </div>
-                                @endif
+                    <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-2xs flex flex-col sm:flex-row sm:items-start gap-5">
+                        <div class="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-primary-tint/40 text-primary border-2 border-primary-border flex items-center justify-center font-bold text-lg overflow-hidden shrink-0 shadow-2xs">
+                            <div wire:loading wire:target="avatarUpload" class="absolute inset-0 bg-black/50 flex items-center justify-center z-10">
+                                <svg class="size-6 animate-spin text-white" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
                             </div>
-                            <div class="space-y-1.5">
+                            @if($avatarPath)
+                                <img src="{{ Storage::url($avatarPath) }}" alt="Saved 2x2 Photo" class="w-full h-full object-cover">
+                            @elseif($avatarUpload)
+                                <img src="{{ $avatarUpload->temporaryUrl() }}" alt="2x2 Photo Preview" class="w-full h-full object-cover">
+                            @else
+                                <div class="flex flex-col items-center justify-center text-center p-1">
+                                    <span class="font-heading font-bold text-xl text-primary">{{ strtoupper(substr($firstName, 0, 1).substr($lastName, 0, 1)) ?: 'MS' }}</span>
+                                    <span class="text-[9px] uppercase font-bold text-primary tracking-wider mt-0.5">2x2 Photo</span>
+                                </div>
+                            @endif
+                        </div>
+
+                        <div class="flex-1 min-w-0 space-y-3">
+                            <div class="space-y-1">
                                 <span class="block text-sm font-bold text-primary-dark">
                                     2x2 Formal ID Photo <span class="font-normal text-xs text-gray-500">(Recommended for Profile)</span>
                                 </span>
-                                <p class="text-xs sm:text-[13px] text-gray-500 leading-relaxed max-w-md">
+                                <p class="text-xs sm:text-[13px] text-gray-500 leading-relaxed max-w-2xl">
                                     Featured on your official Digital Profile. A clear 2x2 photo with a white or plain background is recommended (JPG/PNG, up to 5 MB).
                                 </p>
                                 @error('avatarUpload')
@@ -537,31 +538,31 @@
                                     </p>
                                 @enderror
                             </div>
-                        </div>
 
-                        <div class="flex flex-wrap items-center gap-3 shrink-0">
-                            <label for="avatar-upload-input" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-primary-dark hover:bg-gray-50 cursor-pointer shadow-2xs transition-colors focus-within:outline-none focus-within:ring-2 focus-within:ring-[#244F73] focus-within:ring-offset-2">
-                                <svg class="size-4 text-primary shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
-                                </svg>
-                                <span>{{ ($avatarUpload || $avatarPath) ? __('Change 2x2 Photo') : __('Upload 2x2 Photo') }}</span>
-                                <input id="avatar-upload-input"
-                                       type="file"
-                                       wire:model="avatarUpload"
-                                       accept="image/png,image/jpeg,image/webp"
-                                       class="hidden"
-                                       aria-label="Upload 2x2 ID photo or avatar">
-                            </label>
+                            <div class="flex flex-wrap items-center gap-3">
+                                <label for="avatar-upload-input" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-primary-dark hover:bg-gray-50 cursor-pointer shadow-2xs transition-colors focus-within:outline-none focus-within:ring-2 focus-within:ring-[#244F73] focus-within:ring-offset-2">
+                                    <svg class="size-4 text-primary shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                                    </svg>
+                                    <span>{{ ($avatarUpload || $avatarPath) ? __('Change 2x2 Photo') : __('Upload 2x2 Photo') }}</span>
+                                    <input id="avatar-upload-input"
+                                           type="file"
+                                           wire:model="avatarUpload"
+                                           accept="image/png,image/jpeg,image/webp"
+                                           class="hidden"
+                                           aria-label="Upload 2x2 ID photo or avatar">
+                                </label>
 
-                            @if($avatarUpload || $avatarPath)
-                                <button type="button"
-                                        wire:click="removeAvatar"
-                                        class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
-                                        aria-label="Remove uploaded 2x2 photo">
-                                    <svg class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                    <span>Remove</span>
-                                </button>
-                            @endif
+                                @if($avatarUpload || $avatarPath)
+                                    <button type="button"
+                                            wire:click="removeAvatar"
+                                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
+                                            aria-label="Remove uploaded 2x2 photo">
+                                        <svg class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                        <span>Remove</span>
+                                    </button>
+                                @endif
+                            </div>
                         </div>
                     </div>
 
