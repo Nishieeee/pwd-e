@@ -70,11 +70,55 @@
                     <span class="text-red-900">{{ __('Employees have filed formal disputes against separation notices under RA 7277 (Magna Carta for Disabled Persons). Tax deductions for contested records are held pending resolution.') }}</span>
                 </div>
             </div>
-            <a href="{{ route('admin.users') }}" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold hover:bg-red-700 transition-colors shadow-xs shrink-0">
+            <a href="#contested-separations" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold hover:bg-red-700 transition-colors shadow-xs shrink-0">
                 <span>{{ __('Review in Compliance') }}</span>
                 <span>&rarr;</span>
             </a>
         </div>
+
+        <!-- Contested Employment Separations Queue -->
+        <section id="contested-separations" class="rounded-2xl border border-red-200 bg-white shadow-sm overflow-hidden" aria-labelledby="contested-separations-heading">
+            <div class="px-5 py-4 border-b border-red-100 bg-red-50/50 flex items-center justify-between gap-4">
+                <div>
+                    <h2 id="contested-separations-heading" class="font-heading text-sm font-bold text-red-950">
+                        {{ __('Contested Employment Separations (RA 7277)') }}
+                    </h2>
+                    <p class="text-xs text-red-800 mt-0.5">
+                        {{ __('Review each candidate dispute and either reject the separation (retain staff) or finalize it after compliance verification.') }}
+                    </p>
+                </div>
+                <span class="rounded-full bg-red-100 text-red-800 border border-red-200 px-2.5 py-0.5 text-xs font-bold tabular-nums">
+                    {{ $disputedSeparations->count() }} {{ __('Pending') }}
+                </span>
+            </div>
+
+            <div class="divide-y divide-gray-100">
+                @foreach($disputedSeparations as $dispute)
+                    <div class="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-0.5 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-bold text-sm text-primary-dark">{{ $dispute->candidateProfile?->user?->name ?? __('Candidate') }}</span>
+                                <span class="text-xs text-body-muted">&bull;</span>
+                                <span class="text-xs font-semibold text-primary">{{ $dispute->employerProfile?->company_name ?? __('Employer') }}</span>
+                                <span class="rounded-full bg-gray-100 text-gray-700 px-2 py-0.5 text-[11px] font-medium capitalize">
+                                    {{ $dispute->ended_reason ?? __('Separation') }}
+                                </span>
+                            </div>
+                            <p class="text-xs text-body-muted truncate">
+                                {{ $dispute->application?->jobPosting?->title ?? __('Position') }}
+                                &mdash;
+                                <span class="italic text-red-900">"{{ Str::limit($dispute->candidate_dispute_reason, 90) }}"</span>
+                            </p>
+                        </div>
+                        <button type="button"
+                                wire:click="openDisputeModal({{ $dispute->id }})"
+                                class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary-dark text-white text-xs font-bold hover:bg-primary transition-colors cursor-pointer shrink-0">
+                            <span>{{ __('Review Dispute') }}</span>
+                        </button>
+                    </div>
+                @endforeach
+            </div>
+        </section>
     @endif
 
     <!-- Statutory Tax Incentive Rate Setting (REV-07) -->
@@ -542,4 +586,89 @@
             </div>
         </div>
     </div>
+
+    <!-- Admin Contested Separation Review Modal -->
+    @if($reviewingDisputeRecord)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="{{ __('Resolve Contested Separation') }}">
+            <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 sm:p-8 shadow-xl space-y-5" wire:click.stop>
+                <div class="flex items-start justify-between border-b border-primary-border pb-3">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200 mb-1">
+                            {{ __('RA 7277 Compliance Review') }}
+                        </span>
+                        <h2 class="font-heading text-lg font-bold text-primary-dark">{{ __('Contested Employment Separation') }}</h2>
+                        <p class="text-xs text-body-muted mt-0.5">
+                            {{ $reviewingDisputeRecord->candidateProfile?->user?->name }}
+                            &bull;
+                            {{ $reviewingDisputeRecord->employerProfile?->company_name }}
+                            ({{ $reviewingDisputeRecord->application?->jobPosting?->title ?? __('Position') }})
+                        </p>
+                    </div>
+                    <button type="button" wire:click="closeDisputeModal" class="text-body-muted hover:text-primary-dark text-lg" aria-label="{{ __('Close') }}">&times;</button>
+                </div>
+
+                <div class="space-y-4 text-xs">
+                    <div class="rounded-xl border border-red-200 bg-red-50/50 p-4 space-y-2">
+                        <div class="flex items-center justify-between text-xs text-red-900 font-bold border-b border-red-200/60 pb-1.5">
+                            <span>{{ __('Candidate Formal Statement:') }}</span>
+                            <span class="font-normal text-body-muted">{{ $reviewingDisputeRecord->candidate_response_at?->format('M d, Y h:i A') }}</span>
+                        </div>
+                        <p class="text-xs text-red-950 whitespace-pre-wrap leading-relaxed italic">
+                            "{{ $reviewingDisputeRecord->candidate_dispute_reason ?? __('No written statement provided.') }}"
+                        </p>
+                    </div>
+
+                    <div class="rounded-xl border border-gray-200 bg-surface p-3.5 space-y-1.5 text-xs text-body-muted">
+                        <div class="flex justify-between">
+                            <span class="font-semibold text-primary-dark">{{ __('Notice Issued:') }}</span>
+                            <span>{{ $reviewingDisputeRecord->separation_notice_at?->format('M d, Y') ?? '—' }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="font-semibold text-primary-dark">{{ __('Proposed Reason:') }}</span>
+                            <span class="capitalize">{{ $reviewingDisputeRecord->ended_reason }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="font-semibold text-primary-dark">{{ __('Effective Date:') }}</span>
+                            <span>{{ $reviewingDisputeRecord->ended_at?->format('M d, Y') ?? '—' }}</span>
+                        </div>
+                        @if($reviewingDisputeRecord->ended_notes)
+                            <div class="pt-1 border-t border-gray-200/70">
+                                <span class="font-semibold text-primary-dark block mb-0.5">{{ __('Employer Notice Remarks:') }}</span>
+                                <p class="text-xs italic">{{ $reviewingDisputeRecord->ended_notes }}</p>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="disputeResolutionNotes" class="block text-xs font-semibold text-primary-dark">
+                            {{ __('Admin Compliance Remarks (Optional)') }}
+                        </label>
+                        <textarea id="disputeResolutionNotes"
+                                  wire:model="disputeResolutionNotes"
+                                  rows="3"
+                                  placeholder="{{ __('Document DOLE/PESO mediation findings or compliance decision...') }}"
+                                  class="w-full rounded-xl border border-primary-border px-3 py-2 text-xs text-primary-dark focus:border-primary focus:outline-none"></textarea>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-primary-border">
+                    <button type="button" wire:click="closeDisputeModal" class="rounded-lg border border-primary-border px-3.5 py-2 text-xs font-semibold text-primary-dark hover:bg-primary-tint cursor-pointer">
+                        {{ __('Close') }}
+                    </button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button"
+                                wire:click="approveSeparationDispute"
+                                class="rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 shadow-xs cursor-pointer">
+                            {{ __('Approve Separation') }}
+                        </button>
+                        <button type="button"
+                                wire:click="rejectSeparationDispute"
+                                class="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 shadow-xs cursor-pointer">
+                            {{ __('Reject Separation & Retain') }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>

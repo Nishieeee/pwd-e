@@ -556,3 +556,63 @@ test('employer is prompted to close filled job upon hiring and can close listing
 
     expect($job->fresh()->status)->toBe('closed');
 });
+
+test('admin can review contested separation and either reject separation or approve it', function () {
+    [$employerUser, $profile, $job] = makeEmployerWithJob();
+    $admin = User::factory()->verified()->create(['role' => 'admin']);
+    $admin->assignRole('admin');
+
+    $candidateUser = User::factory()->verified()->create(['role' => 'candidate', 'pwd_id_number' => 'PWD-3333']);
+    $candidateUser->assignRole('candidate');
+    $candidateProfile = \App\Models\CandidateProfile::firstOrCreate(['user_id' => $candidateUser->id]);
+
+    $record = WorkforceRecord::create([
+        'employer_profile_id' => $profile->id,
+        'candidate_profile_id' => $candidateProfile->id,
+        'hired_at' => now()->subMonths(6),
+        'annual_wage' => 360000.00,
+        'pwd_verified' => true,
+        'separation_status' => 'disputed',
+        'separation_notice_at' => now()->subDays(2),
+        'ended_at' => now(),
+        'ended_reason' => 'resignation',
+        'ended_notes' => 'Initial employer notice',
+        'candidate_response_at' => now()->subDay(),
+        'candidate_dispute_reason' => 'I did not resign voluntarily.',
+    ]);
+
+    $this->actingAs($admin);
+
+    // 1. Admin rejects separation & retains staff
+    Livewire::test(\App\Livewire\Admin\Dashboard::class)
+        ->assertSee('Contested Employment Separations (RA 7277)')
+        ->call('openDisputeModal', $record->id)
+        ->assertSee('I did not resign voluntarily.')
+        ->set('disputeResolutionNotes', 'No signed resignation letter found.')
+        ->call('rejectSeparationDispute')
+        ->assertSet('reviewingDisputeId', null);
+
+    expect($record->fresh()->separation_status)->toBe('active')
+        ->and($record->fresh()->ended_at)->toBeNull()
+        ->and($record->fresh()->candidate_dispute_reason)->toBeNull();
+
+    // 2. Re-flag as disputed and test Admin approving separation (overruling dispute)
+    $record->refresh()->update([
+        'separation_status' => 'disputed',
+        'separation_notice_at' => now()->subDays(2),
+        'ended_at' => now(),
+        'ended_reason' => 'end_of_contract',
+        'ended_notes' => 'Fixed-term contract ended.',
+        'candidate_response_at' => now()->subDay(),
+        'candidate_dispute_reason' => 'Requesting extension.',
+    ]);
+
+    Livewire::test(\App\Livewire\Admin\Dashboard::class)
+        ->call('openDisputeModal', $record->id)
+        ->set('disputeResolutionNotes', 'Verified fixed-term contract expiration.')
+        ->call('approveSeparationDispute')
+        ->assertSet('reviewingDisputeId', null);
+
+    expect($record->fresh()->separation_status)->toBe('acknowledged')
+        ->and($record->fresh()->ended_notes)->toContain('[Admin Compliance Resolution]: Verified fixed-term contract expiration.');
+});
