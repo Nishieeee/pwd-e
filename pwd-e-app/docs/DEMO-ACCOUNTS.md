@@ -26,19 +26,36 @@ All accounts use the standard password: **`password`**.
 ## 3. Inclusive Employers & Companies
 | Email | Company Name | Industry | Location | Seeded Postings |
 |---|---|---|---|---|
-| `employer@pwd-e.local` | Acme Accessibility PH Corp. | IT & Accessibility | Makati City | 10 accessible job postings |
-| `employer2@pwd-e.local` | Inclusive Works Corp. | BPO & Inclusion | Cebu City | 10 accessible job postings |
-| `contact@openpathdigital.ph` | OpenPath Digital PH | IT & Software | Zamboanga City / Remote | Accessible Web & QA roles |
-| `careers@innovatetech.ph` | InnovateTech Solutions | Tech & Support | Zamboanga City / Hybrid | Digital Content & Data roles |
-| `hr@zamboangamaritime.com` | Zamboanga Maritime Logistics | Logistics & Supply Chain | Zamboanga City | Documentation & Operations |
-| `contact@accessworks.ph` | AccessWorks BPO | Business Services | Remote | Customer Support & FSL Chat |
-| `careers@brightpathtech.ph` | BrightPath Technology | Software Development | Remote | Accessibility QA Tester |
-| `jobs@kandolasolutions.ph` | Kandola Solutions | Outsourcing | Zamboanga City / Hybrid | Data & Virtual Assistant |
-| `careers@inclusivestyles.ph` | InclusiveStyles Retail | Retail & E-Commerce | Hybrid | Inventory & Catalog Clerk |
-| `hr@bayandigital.ph` | Bayan Digital Studios | Creative & Media | Remote | Graphic Design & Captions |
-| `recruitment@aegisfinancial.ph` | Aegis Financial Services | Finance & Banking | Hybrid | Bookkeeping & Compliance |
-| `admin@mindanaocommunity.org` | Mindanao Community NGO | Non-Profit / Community | Zamboanga City | Community Program Assistant |
-| `careers@techforward.ph` | TechForward Philippines | Information Technology | Remote | Junior Web Developer |
+| `employer@pwd-e.local` | Acme Accessibility PH Corp. | Information Technology & Accessibility | Makati City, Metro Manila | 10 accessible job postings |
+| `employer2@pwd-e.local` | Inclusive Works Corp. | Business Process Outsourcing & Inclusion | Cebu City, Cebu | 10 accessible job postings |
+| `contact@openpathdigital.ph` | OpenPath Digital | Digital Studio & Software | Remote · Philippines | 1 posting (Junior Frontend Developer) |
+| `careers@innovatetech.ph` | InnovateTech Philippines Corp. | Information Technology | Taguig / Remote | 1 posting |
+| `hr@zamboangamaritime.com` | Zamboanga Maritime Logistics Inc. | Logistics & Supply Chain | Zamboanga City | 1 posting |
+| `contact@accessworks.ph` | AccessWorks Studio | Design & Accessibility | Hybrid · Zamboanga City | 1 posting |
+| `careers@brightpathtech.ph` | BrightPath Business Solutions | Software & Consulting | Remote · Philippines | 2 postings |
+| `jobs@kandolasolutions.ph` | Kandola Solutions | Digital Marketing & Web | Remote · Philippines | 1 posting |
+| `careers@inclusivestyles.ph` | Inclusive Styles PH | Design & Fashion Tech | Hybrid · Zamboanga City | 1 posting |
+| `hr@bayandigital.ph` | Bayan Digital Services | Business Process & Documentation | Remote | 1 posting |
+| `recruitment@aegisfinancial.ph` | Aegis Financial Partners PH | Financial Services | Makati / Hybrid | 1 posting |
+| `admin@mindanaocommunity.org` | Mindanao Community Foundation | Non-Profit & Community | Zamboanga City | 1 posting |
+| `careers@techforward.ph` | TechForward Solutions PH | Cloud & Enterprise Solutions | Remote · Philippines | 1 posting |
+
+---
+
+## 4. Presentation Demo States (`PresentationDemoSeeder`)
+
+### Verification Queue States
+| Email | Name / Company | Role | Status / State | Verification Type |
+|---|---|---|---|---|
+| `demo.pending.candidate@pwd-e.local` | Liza Dela Cruz | Candidate | `pending` | `pwd_id` (`RR-2026-0001234`) |
+| `demo.pending.medcert@pwd-e.local` | Marco Villanueva | Candidate | `pending` | `medical_certificate` |
+| `demo.needsdocs@pwd-e.local` | Ana Reyes | Candidate | `pending` (`needs_more_docs`) | `pwd_id` |
+| `demo.rejected@pwd-e.local` | Ramon Santos | Candidate | `rejected` | `pwd_id` |
+| `demo.pending.employer@pwd-e.local` | Harbor Light Trading | Employer | `pending` | `business_permit` (`BP-2026-004512`) |
+
+### Application Pipeline Candidates
+Seven active candidate accounts (`demo.pipeline.<status>@pwd-e.local`) are seeded for each pipeline stage:
+`applied`, `under_review`, `shortlisted`, `interview`, `offered`, `hired`, and `rejected`.
 
 ---
 

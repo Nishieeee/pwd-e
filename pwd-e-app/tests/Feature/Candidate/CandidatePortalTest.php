@@ -401,3 +401,44 @@ test('profile builder supports complete address and province cascading and persi
         ->and($profile->country)->toBe('Philippines')
         ->and($profile->zip_code)->toBe('6000');
 });
+
+test('apply button is disabled and greyed out when candidate has applied, declined offer, or is hired', function () {
+    $this->actingAs($this->candidate);
+    $profile = $this->candidate->candidateProfile;
+    $job = JobPosting::where('status', 'published')->firstOrFail();
+
+    // Ensure no existing application on this job
+    Application::where('candidate_profile_id', $profile->id)
+        ->where('job_posting_id', $job->id)
+        ->forceDelete();
+
+    Livewire::test(\App\Livewire\Candidate\JobMatches::class, ['job' => $job->id])
+        ->assertSee('Apply Now')
+        ->assertDontSee('Already Applied');
+
+    $app = Application::create([
+        'candidate_profile_id' => $profile->id,
+        'job_posting_id' => $job->id,
+        'status' => Application::STATUS_APPLIED,
+        'applied_at' => now(),
+    ]);
+
+    Livewire::test(\App\Livewire\Candidate\JobMatches::class, ['job' => $job->id])
+        ->assertSee('Already Applied')
+        ->assertDontSee('Apply Now');
+
+    Livewire::test(\App\Livewire\Candidate\EmployerShow::class, ['employer' => $job->employerProfile])
+        ->assertSee('Already Applied');
+
+    $app->update(['status' => Application::STATUS_OFFER_DECLINED, 'offer_declined_at' => now()]);
+
+    Livewire::test(\App\Livewire\Candidate\JobMatches::class, ['job' => $job->id])
+        ->assertSee('Offer Declined')
+        ->assertDontSee('Apply Now');
+
+    $app->update(['status' => Application::STATUS_HIRED]);
+
+    Livewire::test(\App\Livewire\Candidate\JobMatches::class, ['job' => $job->id])
+        ->assertSee('Hired')
+        ->assertDontSee('Apply Now');
+});

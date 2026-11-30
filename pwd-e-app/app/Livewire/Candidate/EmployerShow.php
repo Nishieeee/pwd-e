@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Candidate;
 
+use App\Models\Application;
 use App\Models\EmployerProfile;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -35,11 +36,15 @@ class EmployerShow extends Component
         $accommodationsByCategory = $this->employer->accommodations->groupBy('category');
         $user = Auth::user();
         $layout = ($user && $user->isEmployer()) ? 'layouts.employer' : 'layouts.candidate';
+        $blockingApplications = ($user && $user->isCandidate() && $user->candidateProfile)
+            ? Application::blockingApplicationMapForCandidate($user->candidateProfile->id)
+            : [];
 
         return view('livewire.candidate.employer-show', [
             'jobs' => $jobs,
             'accommodationsByCategory' => $accommodationsByCategory,
             'isOwnProfile' => $this->isOwnProfile,
+            'blockingApplications' => $blockingApplications,
         ])->layout($layout);
     }
 }

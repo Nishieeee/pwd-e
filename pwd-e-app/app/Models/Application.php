@@ -296,4 +296,43 @@ class Application extends Model
             ->whereNull('read_at')
             ->count();
     }
+
+    /**
+     * Return a map of [job_posting_id => Application] for jobs where the candidate
+     * cannot currently re-apply (applied/in-progress, offer declined, or actively hired).
+     *
+     * @return array<int, self>
+     */
+    public static function blockingApplicationMapForCandidate(int $candidateProfileId): array
+    {
+        $applications = self::where('candidate_profile_id', $candidateProfileId)
+            ->whereNotIn('status', [self::STATUS_WITHDRAWN, self::STATUS_CLOSED, self::STATUS_REJECTED])
+            ->with('workforceRecord:id,application_id,separation_status')
+            ->latest()
+            ->get();
+
+        $map = [];
+        foreach ($applications as $application) {
+            if (isset($map[$application->job_posting_id])) {
+                continue;
+            }
+
+            if ($application->status === self::STATUS_HIRED && $application->workforceRecord?->separation_status === 'acknowledged') {
+                continue;
+            }
+
+            $map[$application->job_posting_id] = $application;
+        }
+
+        return $map;
+    }
+
+    public function applyDisabledLabel(): string
+    {
+        return match ($this->status) {
+            self::STATUS_HIRED => 'Hired',
+            self::STATUS_OFFER_DECLINED => 'Offer Declined',
+            default => 'Already Applied',
+        };
+    }
 }

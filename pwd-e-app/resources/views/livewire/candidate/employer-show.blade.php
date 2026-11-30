@@ -247,10 +247,22 @@
 
                                 <div class="pt-1 flex items-center justify-between">
                                     <span class="text-[10px] text-body-muted">{{ $job->created_at?->diffForHumans() }}</span>
-                                    <a href="{{ route('candidate.apply', $job->id) }}" class="inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-primary-dark">
-                                        <span>{{ __('Apply Now') }}</span>
-                                        <span aria-hidden="true">&rarr;</span>
-                                    </a>
+                                    @php
+                                        $blockingApp = $blockingApplications[$job->id] ?? null;
+                                    @endphp
+                                    @if($blockingApp)
+                                        <button type="button"
+                                                disabled
+                                                aria-disabled="true"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-gray-200 text-gray-500 text-xs font-bold cursor-not-allowed">
+                                            <span>{{ $blockingApp->applyDisabledLabel() }}</span>
+                                        </button>
+                                    @else
+                                        <a href="{{ route('candidate.apply', $job->id) }}" class="inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-primary-dark">
+                                            <span>{{ __('Apply Now') }}</span>
+                                            <span aria-hidden="true">&rarr;</span>
+                                        </a>
+                                    @endif
                                 </div>
                             </div>
                         @endforeach

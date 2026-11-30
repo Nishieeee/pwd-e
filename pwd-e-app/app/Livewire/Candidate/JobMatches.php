@@ -306,6 +306,10 @@ class JobMatches extends Component
         }
 
         $allAccommodations = Accommodation::all();
+        $blockingApplications = $candidateProfile
+            ? Application::blockingApplicationMapForCandidate($candidateProfile->id)
+            : [];
+        $selectedBlockingApplication = $selectedJob ? ($blockingApplications[$selectedJob->id] ?? null) : null;
 
         return view('livewire.candidate.job-matches', [
             'user' => $user,
@@ -314,6 +318,7 @@ class JobMatches extends Component
             'selectedJob' => $selectedJob,
             'selectedJobBreakdown' => $selectedJobBreakdown,
             'selectedJobId' => $this->selectedJobId,
+            'selectedBlockingApplication' => $selectedBlockingApplication,
             'allAccommodations' => $allAccommodations,
             'search' => $this->search,
             'workArrangement' => $this->workArrangement,
