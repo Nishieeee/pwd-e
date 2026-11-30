@@ -119,6 +119,11 @@ class JobMatches extends Component
             return;
         }
 
+        if ($user->isLinkedToEmployerProfile($job->employer_profile_id)) {
+            $this->applicationSuccessMessage = 'You cannot apply to a job posting from an employer account linked to your profile.';
+            return;
+        }
+
         $existing = Application::where('candidate_profile_id', $candidateProfile->id)
             ->where('job_posting_id', $jobId)
             ->whereNotIn('status', ['withdrawn', 'closed', 'rejected'])
@@ -310,6 +315,9 @@ class JobMatches extends Component
             ? Application::blockingApplicationMapForCandidate($candidateProfile->id)
             : [];
         $selectedBlockingApplication = $selectedJob ? ($blockingApplications[$selectedJob->id] ?? null) : null;
+        $selectedJobIsLinkedEmployer = ($selectedJob && $user)
+            ? $user->isLinkedToEmployerProfile($selectedJob->employer_profile_id)
+            : false;
 
         return view('livewire.candidate.job-matches', [
             'user' => $user,
@@ -319,6 +327,7 @@ class JobMatches extends Component
             'selectedJobBreakdown' => $selectedJobBreakdown,
             'selectedJobId' => $this->selectedJobId,
             'selectedBlockingApplication' => $selectedBlockingApplication,
+            'selectedJobIsLinkedEmployer' => $selectedJobIsLinkedEmployer,
             'allAccommodations' => $allAccommodations,
             'search' => $this->search,
             'workArrangement' => $this->workArrangement,

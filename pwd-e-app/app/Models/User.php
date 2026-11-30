@@ -110,6 +110,56 @@ class User extends Authenticatable
         return collect();
     }
 
+    /**
+     * Employer profile IDs linked to this candidate account via AccountLink.
+     *
+     * @return array<int, int>
+     */
+    public function linkedEmployerProfileIds(): array
+    {
+        if ($this->role !== 'candidate') {
+            return [];
+        }
+
+        return $this->candidateAccountLinks()
+            ->with('employerUser.employerProfile:id,user_id')
+            ->get()
+            ->pluck('employerUser.employerProfile.id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    public function isLinkedToEmployerProfile(?int $employerProfileId): bool
+    {
+        return $employerProfileId !== null && in_array($employerProfileId, $this->linkedEmployerProfileIds(), true);
+    }
+
+    /**
+     * Candidate user IDs linked to this employer account via AccountLink.
+     *
+     * @return array<int, int>
+     */
+    public function linkedCandidateUserIds(): array
+    {
+        if ($this->role !== 'employer') {
+            return [];
+        }
+
+        return $this->employerAccountLinks()
+            ->pluck('candidate_user_id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    public function isLinkedToCandidateUser(?int $candidateUserId): bool
+    {
+        return $candidateUserId !== null && in_array($candidateUserId, $this->linkedCandidateUserIds(), true);
+    }
+
     public function notificationPreferences()
     {
         return $this->hasMany(NotificationPreference::class);

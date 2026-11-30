@@ -250,7 +250,14 @@
                                     @php
                                         $blockingApp = $blockingApplications[$job->id] ?? null;
                                     @endphp
-                                    @if($blockingApp)
+                                    @if($isLinkedEmployer)
+                                        <button type="button"
+                                                disabled
+                                                aria-disabled="true"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-gray-200 text-gray-500 text-xs font-bold cursor-not-allowed">
+                                            <span>{{ __('Linked Employer') }}</span>
+                                        </button>
+                                    @elseif($blockingApp)
                                         <button type="button"
                                                 disabled
                                                 aria-disabled="true"

@@ -347,7 +347,14 @@
 
                     <!-- Apply Action Box -->
                     <div class="flex flex-col sm:flex-row sm:items-center gap-3 pt-2">
-                        @if($selectedBlockingApplication)
+                        @if($selectedJobIsLinkedEmployer)
+                            <button type="button"
+                                    disabled
+                                    aria-disabled="true"
+                                    class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-gray-200 text-gray-500 text-xs font-bold cursor-not-allowed">
+                                <span>Linked Employer</span>
+                            </button>
+                        @elseif($selectedBlockingApplication)
                             <button type="button"
                                     disabled
                                     aria-disabled="true"
@@ -362,7 +369,9 @@
                             </a>
                         @endif
                         <span class="text-[11px] text-gray-500">
-                            @if($selectedBlockingApplication)
+                            @if($selectedJobIsLinkedEmployer)
+                                You cannot apply to jobs posted by an employer account linked to yours.
+                            @elseif($selectedBlockingApplication)
                                 Application on file ({{ str_replace('_', ' ', $selectedBlockingApplication->status) }}).
                             @else
                                 Includes your verified profile, PWD credentials, and accommodations.
@@ -519,7 +528,14 @@
                         </div>
                     </div>
 
-                    @if($selectedBlockingApplication)
+                    @if($selectedJobIsLinkedEmployer)
+                        <button type="button"
+                                disabled
+                                aria-disabled="true"
+                                class="block w-full py-3 rounded-lg bg-gray-200 text-gray-500 text-xs font-bold cursor-not-allowed text-center">
+                            Linked Employer
+                        </button>
+                    @elseif($selectedBlockingApplication)
                         <button type="button"
                                 disabled
                                 aria-disabled="true"

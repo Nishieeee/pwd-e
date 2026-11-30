@@ -76,6 +76,10 @@ class Apply extends Component
             abort(403, 'The application deadline for this position has passed.');
         }
 
+        if ($user->isLinkedToEmployerProfile($job->employer_profile_id)) {
+            abort(403, 'You cannot apply to a job posting from an employer account linked to your profile.');
+        }
+
         $this->job = $job->load(['employerProfile', 'accommodations']);
 
         $profile = $user->candidateProfile;

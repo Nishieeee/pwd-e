@@ -39,12 +39,16 @@ class EmployerShow extends Component
         $blockingApplications = ($user && $user->isCandidate() && $user->candidateProfile)
             ? Application::blockingApplicationMapForCandidate($user->candidateProfile->id)
             : [];
+        $isLinkedEmployer = ($user && $user->isCandidate())
+            ? $user->isLinkedToEmployerProfile($this->employer->id)
+            : false;
 
         return view('livewire.candidate.employer-show', [
             'jobs' => $jobs,
             'accommodationsByCategory' => $accommodationsByCategory,
             'isOwnProfile' => $this->isOwnProfile,
             'blockingApplications' => $blockingApplications,
+            'isLinkedEmployer' => $isLinkedEmployer,
         ])->layout($layout);
     }
 }

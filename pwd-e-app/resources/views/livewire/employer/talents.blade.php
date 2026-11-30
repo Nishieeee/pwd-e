@@ -401,8 +401,16 @@
                         @php
                             $pendingInvite = $candidate->jobInvitations?->first();
                             $existingApp = $candidate->applications?->first();
+                            $isLinkedCandidate = in_array($candidate->user_id, $linkedCandidateUserIds ?? [], true);
                         @endphp
-                        @if($existingApp)
+                        @if($isLinkedCandidate)
+                            <button type="button"
+                                    disabled
+                                    aria-disabled="true"
+                                    class="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-gray-200 text-gray-500 text-xs font-bold cursor-not-allowed">
+                                <span>{{ __('Linked Account') }}</span>
+                            </button>
+                        @elseif($existingApp)
                             <div class="flex-1 flex items-center gap-1.5">
                                 <a href="{{ route('employer.applicants', ['job' => $existingApp->job_posting_id]) }}"
                                    class="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl bg-blue-50 text-blue-800 border border-blue-200 text-xs font-semibold truncate hover:bg-blue-100 transition-colors"

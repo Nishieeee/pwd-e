@@ -442,3 +442,37 @@ test('apply button is disabled and greyed out when candidate has applied, declin
         ->assertSee('Hired')
         ->assertDontSee('Apply Now');
 });
+
+test('linked candidate cannot apply to jobs posted by their linked employer account', function () {
+    $this->actingAs($this->candidate);
+    $job = JobPosting::where('status', 'published')->firstOrFail();
+    $employerUser = $job->employerProfile->user;
+
+    \App\Models\AccountLink::create([
+        'employer_user_id' => $employerUser->id,
+        'candidate_user_id' => $this->candidate->id,
+        'linked_by_user_id' => $this->candidate->id,
+    ]);
+
+    $this->get(route('candidate.apply', $job))->assertForbidden();
+
+    Livewire::test(\App\Livewire\Candidate\JobMatches::class, ['job' => $job->id])
+        ->assertSee('Linked Employer')
+        ->assertDontSee('Apply Now');
+
+    Livewire::test(\App\Livewire\Candidate\EmployerShow::class, ['employer' => $job->employerProfile])
+        ->assertSee('Linked Employer');
+
+    $this->actingAs($employerUser);
+
+    Livewire::test(\App\Livewire\Employer\Talents::class)
+        ->assertSee('Linked Account')
+        ->call('openInviteModal', $this->candidate->candidateProfile->id, $job->id)
+        ->assertSet('showInviteModal', false)
+        ->set('invitingCandidateProfileId', $this->candidate->candidateProfile->id)
+        ->set('selectedJobId', $job->id)
+        ->call('sendInvitation')
+        ->assertHasErrors(['selectedJobId']);
+
+    expect(\App\Models\JobInvitation::where('candidate_profile_id', $this->candidate->candidateProfile->id)->count())->toBe(0);
+});

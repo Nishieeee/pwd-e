@@ -135,6 +135,12 @@ class Talents extends Component
     {
         $profile = CandidateProfile::with('user')->findOrFail($candidateProfileId);
 
+        if (Auth::user()?->isLinkedToCandidateUser($profile->user_id)) {
+            session()->flash('invitation_error', 'You cannot invite a candidate account that is linked to your employer account.');
+
+            return;
+        }
+
         $this->invitingCandidateProfileId = $profile->id;
         $this->invitingCandidateName = $profile->user->name ?? 'Candidate';
         $this->invitingCandidateHeadline = $profile->headline ?? 'Candidate';
@@ -214,6 +220,12 @@ class Talents extends Component
         }
 
         $candidateProfile = CandidateProfile::with('user')->findOrFail($this->invitingCandidateProfileId);
+
+        if (Auth::user()?->isLinkedToCandidateUser($candidateProfile->user_id)) {
+            $this->addError('selectedJobId', 'You cannot invite a candidate account that is linked to your employer account.');
+
+            return;
+        }
 
         $invitation = JobInvitation::create([
             'employer_profile_id' => $employerProfile->id,
@@ -432,6 +444,7 @@ class Talents extends Component
             'candidates' => $candidates,
             'accommodations' => $accommodations,
             'activeJobs' => $activeJobs,
+            'linkedCandidateUserIds' => Auth::user()?->linkedCandidateUserIds() ?? [],
         ]);
     }
 
