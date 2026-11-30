@@ -187,19 +187,19 @@
                                     </span>
                                     @if ($vr->type === 'business_permit')
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">
-                                            🏢 {{ __('Business Permit') }}
+                                            {{ __('Business Permit') }}
                                         </span>
                                     @elseif ($vr->type === 'both')
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                            🪪+🩺 {{ __('PWD ID & Med Cert') }}
+                                            {{ __('PWD ID & Med Cert') }}
                                         </span>
                                     @elseif ($vr->type === 'medical_certificate' || $vr->user?->pwd_document_type === 'medical_certificate')
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-50 text-purple-800 border border-purple-200">
-                                            🩺 {{ __('Med Cert') }}
+                                            {{ __('Med Cert') }}
                                         </span>
                                     @elseif ($vr->type === 'pwd_id' || in_array($vr->user?->pwd_document_type, ['pwd_id', 'both'], true))
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-800 border border-blue-200">
-                                            🪪 {{ __('PWD ID') }}
+                                            {{ __('PWD ID') }}
                                         </span>
                                     @endif
                                     @if($vr->user?->role === 'employer' && $vr->user?->employerProfile?->company_name)
@@ -268,19 +268,19 @@
                             <dd class="font-semibold text-primary-dark">
                                 @if ($vr->type === 'business_permit')
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
-                                        🏢 {{ __('Business Permit (DTI / SEC / BIR 2303)') }}
+                                        {{ __('Business Permit (DTI / SEC / BIR 2303)') }}
                                     </span>
                                 @elseif ($vr->type === 'both')
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                        🪪+🩺 {{ __('PWD ID & Medical Cert') }}
+                                        {{ __('PWD ID & Medical Cert') }}
                                     </span>
                                 @elseif ($vr->type === 'medical_certificate' || $vr->user?->pwd_document_type === 'medical_certificate')
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-800 border border-purple-200">
-                                        🩺 {{ __('Medical Certificate (Fit to Work)') }}
+                                        {{ __('Medical Certificate (Fit to Work)') }}
                                     </span>
                                 @elseif ($vr->type === 'pwd_id' || in_array($vr->user?->pwd_document_type, ['pwd_id', 'both'], true))
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200">
-                                        🪪 {{ __('Official PWD ID Card') }}
+                                        {{ __('Official PWD ID Card') }}
                                     </span>
                                 @else
                                     {{ ucwords(str_replace('_', ' ', $vr->type)) }}
