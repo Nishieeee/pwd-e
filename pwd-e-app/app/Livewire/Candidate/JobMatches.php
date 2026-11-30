@@ -18,7 +18,7 @@ class JobMatches extends Component
 
     public string $workArrangement = 'all';
 
-    public bool $smartMatch = true;
+    public bool $smartMatch = false;
 
     public array $selectedAccommodations = [];
 
@@ -231,7 +231,11 @@ class JobMatches extends Component
             $query->where('work_arrangement', $this->workArrangement);
         }
 
-        $allJobs = $query->get()->map(function ($job) use ($candidateProfile, $matchesByJobId, $scorer) {
+        $selectedNeedModels = ! empty($this->selectedAccommodations)
+            ? Accommodation::whereIn('id', array_map('intval', $this->selectedAccommodations))->get(['id', 'name'])->keyBy('id')
+            : collect();
+
+        $allJobs = $query->get()->map(function ($job) use ($candidateProfile, $matchesByJobId, $scorer, $selectedNeedModels) {
             $match = $matchesByJobId->get($job->id);
             if ($match) {
                 $job->score = (int) round($match->total_score * 100);
@@ -243,10 +247,18 @@ class JobMatches extends Component
             }
 
             $jobAccIds = $job->accommodations->pluck('id')->map(fn ($id) => (string) $id)->toArray();
+            $jobCanonKeys = $job->accommodations->map(fn ($a) => \App\Services\Matching\ProfileMatchScorer::canonicalAccommodationKey((string) $a->name))->all();
             $totalSelected = count($this->selectedAccommodations);
 
             if ($totalSelected > 0) {
-                $matchedCount = count(array_intersect($this->selectedAccommodations, $jobAccIds));
+                $matchedCount = 0;
+                foreach ($this->selectedAccommodations as $selId) {
+                    $selName = $selectedNeedModels->get((int) $selId)?->name ?? '';
+                    $selCanon = $selName !== '' ? \App\Services\Matching\ProfileMatchScorer::canonicalAccommodationKey($selName) : '';
+                    if (in_array((string) $selId, $jobAccIds, true) || ($selCanon !== '' && in_array($selCanon, $jobCanonKeys, true))) {
+                        $matchedCount++;
+                    }
+                }
                 $job->all_selected_supported = ($matchedCount === $totalSelected);
                 $job->supported_accommodations_count = $matchedCount;
                 $job->total_selected_accommodations_count = $totalSelected;
@@ -261,7 +273,7 @@ class JobMatches extends Component
 
         // Smart Match filter (>= 85%)
         if ($this->smartMatch) {
-            $allJobs = $allJobs->filter(fn ($j) => $j->score >= 85);
+            $allJobs = $allJobs->filter(fn ($j) => $j->score >= 85 || $j->accessibility_score_pct >= 85);
         }
 
         // Sort descending by score

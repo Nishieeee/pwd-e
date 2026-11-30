@@ -53,6 +53,11 @@ test('employer, candidate, and admin portals render unified single-row accessibi
 
         $response->assertOk()
             ->assertSee('a11y-utility-bar', false)
+            ->assertSee('aria-label="Toggle sidebar navigation"', false)
+            ->assertSee('data-pwde-sidebar', false)
+            ->assertSee('pwde-sidebar-closed', false)
+            ->assertSee('toggleSidebar()', false)
+            ->assertDontSee('transition-all duration-200', false)
             ->assertDontSee('lg:flex-nowrap', false)
             ->assertSee('window.__pwdeInitialScale = scale;', false)
             ->assertSee('applyScale();', false)

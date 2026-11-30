@@ -2,6 +2,7 @@
 
 namespace App\Services\Matching;
 
+use App\Models\Accommodation;
 use App\Models\CandidateAchievement;
 use App\Models\CandidateProfile;
 use App\Models\JobPosting;
@@ -56,10 +57,7 @@ class ProfileMatchScorer implements MatchScorer
      */
     public function scoreModels(CandidateProfile $profile, JobPosting $job, ?array $overrideAccommodationIds = null): array
     {
-        $jobAccIds = ($job->relationLoaded('accommodations') ? $job->accommodations : $job->accommodations()->get())
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+        $jobAccs = $job->relationLoaded('accommodations') ? $job->accommodations : $job->accommodations()->get();
 
         $needIds = $overrideAccommodationIds !== null && count($overrideAccommodationIds) > 0
             ? array_values(array_map('intval', $overrideAccommodationIds))
@@ -67,12 +65,7 @@ class ProfileMatchScorer implements MatchScorer
                 ? $profile->accessibilityNeeds->pluck('accommodation_id')->map(fn ($id) => (int) $id)->all()
                 : $profile->accessibilityNeeds()->pluck('accommodation_id')->map(fn ($id) => (int) $id)->all());
 
-        if (count($needIds) > 0) {
-            $supported = count(array_intersect($needIds, $jobAccIds));
-            $accessibilityScore = round($supported / count($needIds), 4);
-        } else {
-            $accessibilityScore = 1.0;
-        }
+        $accessibilityScore = self::evaluateAccessibilityScore($needIds, $jobAccs->all(), $job->work_arrangement ?? null);
 
         $experiences = $profile->relationLoaded('workExperiences')
             ? $profile->workExperiences
@@ -112,18 +105,7 @@ class ProfileMatchScorer implements MatchScorer
         if (count($jobSkills) > 0) {
             $matchedWeight = 0.0;
             foreach ($jobSkills as $reqSkill) {
-                $directMatch = false;
-                foreach ($candidateSkills as $cSkill) {
-                    if (strcasecmp($reqSkill, $cSkill) === 0 || stripos($cSkill, $reqSkill) !== false || stripos($reqSkill, $cSkill) !== false) {
-                        $directMatch = true;
-                        break;
-                    }
-                }
-                if ($directMatch) {
-                    $matchedWeight += 1.0;
-                } elseif ($reqSkill !== '' && stripos($evidenceCorpus, strtolower($reqSkill)) !== false) {
-                    $matchedWeight += 0.85;
-                }
+                $matchedWeight += self::matchSingleSkillWeight($reqSkill, $candidateSkills, $evidenceCorpus);
             }
 
             $skillRatio = $matchedWeight / count($jobSkills);
@@ -218,5 +200,128 @@ class ProfileMatchScorer implements MatchScorer
         }
 
         return false;
+    }
+
+    /**
+     * Canonicalize synonym accommodations across seeders (e.g. "Accessible restroom" vs "Accessible Restroom",
+     * "Captioned meetings" vs "Live Captions", "Screen reader compatible" vs "Screen Reader Compatibility").
+     */
+    public static function canonicalAccommodationKey(string $name): string
+    {
+        $norm = strtolower(trim($name));
+        $synonyms = [
+            'wheelchair-accessible entrance' => 'mobility_ramp',
+            'ramp access' => 'mobility_ramp',
+            'wheelchair ramp access' => 'mobility_ramp',
+            'accessible restroom' => 'mobility_restroom',
+            'screen reader compatible' => 'visual_screen_reader',
+            'screen reader compatibility' => 'visual_screen_reader',
+            'screen reader test files' => 'visual_screen_reader',
+            'high-contrast display' => 'visual_contrast',
+            'high-contrast displays' => 'visual_contrast',
+            'large text / zoom' => 'visual_large_text',
+            'large print materials' => 'visual_large_text',
+            'sign language (fsl) interpreter' => 'hearing_fsl',
+            'fsl bilingual staff' => 'hearing_fsl',
+            'captioned meetings' => 'hearing_captions',
+            'live captions' => 'hearing_captions',
+        ];
+
+        return $synonyms[$norm] ?? $norm;
+    }
+
+    /**
+     * Evaluate accessibility compatibility (0.0 to 1.0) with canonical synonym matching
+     * and remote-work / category-level partial support.
+     *
+     * @param  array<int, int>  $needIds
+     * @param  array<int, Accommodation>  $jobAccommodations
+     */
+    public static function evaluateAccessibilityScore(array $needIds, array $jobAccommodations, ?string $workArrangement = null): float
+    {
+        if (empty($needIds)) {
+            return 1.0;
+        }
+
+        $accMap = Accommodation::whereIn('id', array_map('intval', $needIds))
+            ->get(['id', 'name', 'category'])
+            ->keyBy('id');
+
+        $jobIds = [];
+        $jobCanonicalKeys = [];
+        $jobCategories = [];
+        foreach ($jobAccommodations as $ja) {
+            $jobIds[(int) $ja->id] = true;
+            $jobCanonicalKeys[self::canonicalAccommodationKey((string) $ja->name)] = true;
+            if (! empty($ja->category)) {
+                $jobCategories[strtolower((string) $ja->category)] = true;
+            }
+        }
+
+        $isRemote = strtolower((string) $workArrangement) === 'remote';
+        $totalPoints = 0.0;
+
+        foreach ($needIds as $needId) {
+            $id = (int) $needId;
+            $needModel = $accCacheMap = $accMap->get($id);
+            $canonKey = $needModel ? self::canonicalAccommodationKey((string) $needModel->name) : (string) $id;
+            $cat = strtolower((string) ($needModel?->category ?? ''));
+
+            if (isset($jobIds[$id]) || isset($jobCanonicalKeys[$canonKey])) {
+                $totalPoints += 1.0;
+            } elseif ($isRemote && in_array($cat, ['mobility', 'flexible_work'], true)) {
+                // 100% remote home-office roles inherently bypass physical building/commute barriers
+                $totalPoints += 0.85;
+            } elseif ($cat !== '' && isset($jobCategories[$cat])) {
+                // Employer provides accommodations in the same disability category (e.g. hearing/visual)
+                $totalPoints += 0.65;
+            }
+        }
+
+        return round(min(1.0, $totalPoints / count($needIds)), 4);
+    }
+
+    /**
+     * Match a single required job skill (including compound skills like "HTML & CSS") against candidate skills & corpus.
+     *
+     * @param  array<int, string>  $candidateSkills
+     */
+    public static function matchSingleSkillWeight(string $reqSkill, array $candidateSkills, string $evidenceCorpus = ''): float
+    {
+        $reqTrim = trim($reqSkill);
+        if ($reqTrim === '') {
+            return 0.0;
+        }
+
+        foreach ($candidateSkills as $cSkill) {
+            if (strcasecmp($reqTrim, $cSkill) === 0 || stripos($cSkill, $reqTrim) !== false || (strlen($cSkill) >= 3 && stripos($reqTrim, $cSkill) !== false && ! str_contains($reqTrim, '&') && ! str_contains($reqTrim, '/'))) {
+                return 1.0;
+            }
+        }
+
+        // Split compound skills like "HTML & CSS" or "HTML/CSS"
+        if (preg_match('/\s*(?:&|\/|\band\b)\s*/i', $reqTrim)) {
+            $parts = array_values(array_filter(array_map('trim', preg_split('/\s*(?:&|\/|\band\b)\s*/i', $reqTrim) ?: [])));
+            if (count($parts) > 1) {
+                $partHits = 0;
+                foreach ($parts as $part) {
+                    foreach ($candidateSkills as $cSkill) {
+                        if (strcasecmp($part, $cSkill) === 0 || stripos($cSkill, $part) !== false) {
+                            $partHits++;
+                            break;
+                        }
+                    }
+                }
+                if ($partHits > 0) {
+                    return $partHits / count($parts);
+                }
+            }
+        }
+
+        if ($evidenceCorpus !== '' && stripos($evidenceCorpus, strtolower($reqTrim)) !== false) {
+            return 0.85;
+        }
+
+        return 0.0;
     }
 }

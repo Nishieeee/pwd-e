@@ -46,17 +46,7 @@ class MatchBreakdownPresenter
         $matchedSkills = [];
         $missingSkills = [];
         foreach ($jobSkills as $reqSkill) {
-            $found = false;
-            foreach ($candidateSkills as $cSkill) {
-                if (strcasecmp($reqSkill, $cSkill) === 0 || stripos($cSkill, $reqSkill) !== false || stripos($reqSkill, $cSkill) !== false) {
-                    $found = true;
-                    break;
-                }
-            }
-            if (! $found && $reqSkill !== '' && $achievementCorpus !== '' && stripos($achievementCorpus, strtolower($reqSkill)) !== false) {
-                $found = true;
-            }
-            if ($found) {
+            if (ProfileMatchScorer::matchSingleSkillWeight($reqSkill, $candidateSkills, $achievementCorpus) >= 0.5) {
                 $matchedSkills[] = $reqSkill;
             } else {
                 $missingSkills[] = $reqSkill;
@@ -72,8 +62,12 @@ class MatchBreakdownPresenter
             ? $job->accommodations
             : ($job ? $job->accommodations()->get() : collect());
         $jobAccMap = $jobAccs->pluck('name', 'id')->all();
+        $jobCanonMap = [];
+        foreach ($jobAccs as $ja) {
+            $jobCanonMap[ProfileMatchScorer::canonicalAccommodationKey((string) $ja->name)] = $ja->name;
+        }
 
-        $candidateNeedIds = $activeAccommodationIds !== null
+        $candidateNeedIds = $activeAccommodationIds !== null && count($activeAccommodationIds) > 0
             ? array_map('intval', $activeAccommodationIds)
             : ($profile
                 ? ($profile->relationLoaded('accessibilityNeeds')
@@ -83,17 +77,22 @@ class MatchBreakdownPresenter
 
         $supportedAccNames = [];
         $unsupportedCount = 0;
+        $needModels = ! empty($candidateNeedIds) ? \App\Models\Accommodation::whereIn('id', $candidateNeedIds)->get()->keyBy('id') : collect();
         foreach ($candidateNeedIds as $accId) {
+            $needName = $needModels->get((int) $accId)?->name ?? '';
+            $canon = $needName !== '' ? ProfileMatchScorer::canonicalAccommodationKey($needName) : '';
             if (isset($jobAccMap[$accId])) {
                 $supportedAccNames[] = $jobAccMap[$accId];
+            } elseif ($canon !== '' && isset($jobCanonMap[$canon])) {
+                $supportedAccNames[] = $jobCanonMap[$canon];
             } else {
                 $unsupportedCount++;
             }
         }
 
         if (count($candidateNeedIds) > 0) {
-            $accessibilityPct = (int) round((count($supportedAccNames) / count($candidateNeedIds)) * 100);
-            $accSummary = count($supportedAccNames).' of '.count($candidateNeedIds).' required workplace accommodations supported';
+            $accessibilityPct = (int) round(ProfileMatchScorer::evaluateAccessibilityScore($candidateNeedIds, $jobAccs->all(), $job?->work_arrangement) * 100);
+            $accSummary = count($supportedAccNames).' of '.count($candidateNeedIds).' direct accommodations matched'.($job?->work_arrangement === 'remote' && $unsupportedCount > 0 ? ' (+ Remote work flexibility)' : '');
         } else {
             $accessibilityPct = 100;
             $supportedAccNames = array_slice(array_values($jobAccMap), 0, 4);

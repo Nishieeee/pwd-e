@@ -129,6 +129,20 @@ select:focus[data-flux-control] {
     @apply outline-hidden ring-2 ring-accent ring-offset-2 ring-offset-accent-foreground;
 }
 
+[x-cloak] {
+    display: none !important;
+}
+
+@media (min-width: 1024px) {
+    html.pwde-sidebar-closed aside[data-pwde-sidebar] {
+        display: none !important;
+    }
+
+    html:not(.pwde-sidebar-closed) .pwde-sidebar-open-trigger {
+        display: none !important;
+    }
+}
+
 /* \[:where(&)\]:size-4 {
     @apply size-4;
 } */

@@ -328,11 +328,21 @@
                     </div>
 
                     <!-- Accommodation notice -->
-                    <div class="flex items-center gap-1.5 text-xs text-[#176B47] font-medium">
-                        <svg class="w-4 h-4 text-[#176B47] shrink-0" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                    @php
+                        $accPillar = $selectedJobBreakdown['pillars'][0] ?? null;
+                        $allSupported = ($accPillar['pct'] ?? 100) >= 85;
+                    @endphp
+                    <div class="flex items-center gap-1.5 text-xs {{ $allSupported ? 'text-[#176B47]' : 'text-[#244F73]' }} font-medium">
+                        <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
                             <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
                         </svg>
-                        <span>All 3 selected accommodation needs supported</span>
+                        <span>
+                            @if(($accPillar['pct'] ?? 0) === 100 && count($selectedAccommodations) > 0)
+                                All {{ count($selectedAccommodations) }} selected accommodation needs supported
+                            @else
+                                {{ $accPillar['summary'] ?? 'Barrier-free workplace accommodations provided' }}
+                            @endif
+                        </span>
                     </div>
 
                     <!-- Apply Action Box -->

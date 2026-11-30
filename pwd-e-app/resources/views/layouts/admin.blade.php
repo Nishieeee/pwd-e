@@ -6,6 +6,12 @@
           a11yDyslexia: localStorage.getItem('pwde_dyslexia') === 'true',
           a11yScreenReader: localStorage.getItem('pwde_screenreader') === 'true',
           mobileMenuOpen: false,
+          sidebarOpen: localStorage.getItem('pwde_sidebar_open') !== 'false',
+          toggleSidebar() {
+              this.sidebarOpen = !this.sidebarOpen;
+              localStorage.setItem('pwde_sidebar_open', this.sidebarOpen ? 'true' : 'false');
+              document.documentElement.classList.toggle('pwde-sidebar-closed', !this.sidebarOpen);
+          },
           setContrast(val) {
               this.a11yContrastLevel = Math.min(200, Math.max(100, parseInt(val)));
               localStorage.setItem('pwde_contrast_level', this.a11yContrastLevel);
@@ -136,19 +142,32 @@
     </header>
 
     <!-- Sidebar Navigation -->
-    <aside :class="{ 'block': mobileMenuOpen, 'hidden lg:flex': !mobileMenuOpen }"
-           class="w-full lg:w-64 bg-[#0e1726] text-white flex-col justify-between shrink-0 lg:sticky lg:top-0 lg:h-screen overflow-y-auto px-4 py-4 z-40 transition-all duration-200"
+    <aside data-pwde-sidebar
+           :class="{ '!flex': mobileMenuOpen }"
+           class="hidden lg:flex w-full lg:w-64 bg-[#0e1726] text-white flex-col justify-between shrink-0 lg:sticky lg:top-0 lg:h-screen overflow-y-auto px-4 py-4 z-40"
            role="navigation" aria-label="Admin Portal Navigation">
         <div>
-            <!-- Compact Branding -->
-            <div class="flex items-center gap-2.5 pb-3.5 border-b border-[#1e293b]">
-                <div class="w-8 h-8 rounded-full overflow-hidden shrink-0 ring-1 ring-white/15 bg-white/5 shadow-xs">
-                    <img src="{{ asset('assets/Logo.png') }}" alt="" class="w-full h-full object-cover scale-[1.9]" aria-hidden="true">
+            <!-- Compact Branding & Collapse Control -->
+            <div class="flex items-center justify-between gap-2 pb-3.5 border-b border-[#1e293b]">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-full overflow-hidden shrink-0 ring-1 ring-white/15 bg-white/5 shadow-xs">
+                        <img src="{{ asset('assets/Logo.png') }}" alt="" class="w-full h-full object-cover scale-[1.9]" aria-hidden="true">
+                    </div>
+                    <div class="min-w-0">
+                        <span class="font-bold text-[15px] text-white tracking-tight leading-tight block">PWD-E</span>
+                        <span class="block text-[11px] text-gray-400 font-normal leading-tight mt-0.5 truncate">Admin portal</span>
+                    </div>
                 </div>
-                <div class="min-w-0">
-                    <span class="font-bold text-[15px] text-white tracking-tight leading-tight block">PWD-E</span>
-                    <span class="block text-[11px] text-gray-400 font-normal leading-tight mt-0.5">Admin portal</span>
-                </div>
+                <button type="button"
+                        @click="toggleSidebar()"
+                        class="hidden lg:inline-flex items-center justify-center p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 transition-colors cursor-pointer shrink-0"
+                        aria-label="Close sidebar"
+                        title="Close sidebar">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="16" rx="2"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 4v16M15 10l-2 2 2 2"/>
+                    </svg>
+                </button>
             </div>
 
             <!-- Workspace Menu -->

@@ -143,3 +143,23 @@ test('unauthorized candidate cannot access or message another application', func
 
     expect(ApplicationMessage::where('application_id', $app->id)->count())->toBe(0);
 });
+
+test('notification bell renders accommodation inquiry arrow cleanly without double-escaped entity', function () {
+    [$candidate, $employer, $app, $job] = createApplicationWithParticipants();
+
+    $msg = ApplicationMessage::create([
+        'application_id' => $app->id,
+        'sender_id' => $candidate->id,
+        'body' => 'Inquiry: Is it possible to request a flexible schedule?',
+        'type' => 'accommodation_inquiry',
+        'metadata' => ['topic' => 'Flexible schedule', 'resolved' => false],
+    ]);
+
+    $employer->notify(new AccommodationMessageReceived($msg, $job, $candidate));
+
+    Livewire::actingAs($employer)
+        ->test(\App\Livewire\NotificationBell::class)
+        ->assertSee('Accommodation Inquiry')
+        ->assertSee('View Message')
+        ->assertDontSee('&amp;rarr;', false);
+});

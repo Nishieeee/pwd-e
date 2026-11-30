@@ -31,7 +31,18 @@
         var s = @json($a11y);
         var h = document.documentElement;
         var rawScale = null;
-        try { rawScale = localStorage.getItem('pwde_scale'); } catch (e) {}
+        var rawSidebar = null;
+        var rawContrast = null;
+        var rawDyslexia = null;
+        try {
+            rawScale = localStorage.getItem('pwde_scale');
+            rawSidebar = localStorage.getItem('pwde_sidebar_open');
+            rawContrast = localStorage.getItem('pwde_contrast_level');
+            rawDyslexia = localStorage.getItem('pwde_dyslexia');
+        } catch (e) {}
+        if (rawSidebar === 'false') {
+            h.classList.add('pwde-sidebar-closed');
+        }
         var parsedLocal = rawScale !== null ? parseInt(rawScale, 10) : NaN;
         var parsedServer = s.font_scale ? parseInt(s.font_scale, 10) : NaN;
         var scale = 100;
@@ -45,8 +56,16 @@
         window.__pwdeInitialScale = scale;
         h.style.fontSize = scale + '%';
         h.classList.toggle('a11y-large-text', scale >= 125);
-        if (s.high_contrast) h.classList.add('a11y-high-contrast');
-        if (s.dyslexia_font) h.classList.add('a11y-dyslexia');
+        var contrastLvl = rawContrast !== null ? parseInt(rawContrast, 10) : (s.high_contrast ? 125 : 100);
+        if (!isNaN(contrastLvl) && contrastLvl > 100) {
+            h.classList.add('high-contrast-mode', 'a11y-high-contrast', 'contrast-more');
+            h.style.setProperty('--pwde-contrast-filter', 'contrast(' + contrastLvl + '%)');
+            h.style.filter = 'contrast(' + contrastLvl + '%)';
+        }
+        if (rawDyslexia === 'true' || (rawDyslexia === null && s.dyslexia_font)) {
+            h.classList.add('a11y-dyslexia');
+            h.setAttribute('data-readable-font', 'true');
+        }
         if (s.reduced_motion) h.classList.add('a11y-reduced-motion');
         if (s.predictive_text === false) h.classList.add('a11y-no-predictive');
     })();
