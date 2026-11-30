@@ -20,6 +20,18 @@ class AuditLog extends Component
     #[Url(as: 'user')]
     public string $userFilter = '';
 
+    #[Url(as: 'role')]
+    public string $roleFilter = '';
+
+    #[Url(as: 'category')]
+    public string $categoryFilter = '';
+
+    #[Url(as: 'subject')]
+    public string $subjectFilter = '';
+
+    #[Url(as: 'event')]
+    public string $eventFilter = '';
+
     #[Url(as: 'action')]
     public string $actionFilter = '';
 
@@ -42,6 +54,26 @@ class AuditLog extends Component
         $this->resetPage();
     }
 
+    public function updatingRoleFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingCategoryFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingSubjectFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingEventFilter(): void
+    {
+        $this->resetPage();
+    }
+
     public function updatingActionFilter(): void
     {
         $this->resetPage();
@@ -60,6 +92,10 @@ class AuditLog extends Component
     public function resetFilters(): void
     {
         $this->userFilter = '';
+        $this->roleFilter = '';
+        $this->categoryFilter = '';
+        $this->subjectFilter = '';
+        $this->eventFilter = '';
         $this->actionFilter = '';
         $this->fromDate = '';
         $this->toDate = '';
@@ -68,18 +104,41 @@ class AuditLog extends Component
 
     public function render(): View
     {
-        $query = Activity::query()->latest();
+        $query = Activity::with('causer')->latest();
 
         if (filled($this->userFilter)) {
-            $query->whereHas('causer', function ($q) {
-                $q->where('name', 'like', '%'.trim($this->userFilter).'%')
-                    ->orWhere('email', 'like', '%'.trim($this->userFilter).'%');
+            $term = '%'.trim($this->userFilter).'%';
+            $query->whereHas('causer', function ($q) use ($term) {
+                $q->where('name', 'like', $term)
+                    ->orWhere('email', 'like', $term);
             });
         }
 
+        if ($this->roleFilter === 'system') {
+            $query->whereNull('causer_id');
+        } elseif (in_array($this->roleFilter, ['admin', 'employer', 'candidate'], true)) {
+            $query->whereHas('causer', fn ($q) => $q->where('role', $this->roleFilter));
+        }
+
+        if (filled($this->categoryFilter)) {
+            $query->where('log_name', $this->categoryFilter);
+        }
+
+        if (filled($this->subjectFilter)) {
+            $query->where('subject_type', $this->subjectFilter);
+        }
+
+        if (filled($this->eventFilter)) {
+            $query->where('event', $this->eventFilter);
+        }
+
         if (filled($this->actionFilter)) {
-            $query->where('event', 'like', '%'.trim($this->actionFilter).'%')
-                ->orWhere('description', 'like', '%'.trim($this->actionFilter).'%');
+            $term = '%'.trim($this->actionFilter).'%';
+            $query->where(function ($q) use ($term) {
+                $q->where('event', 'like', $term)
+                    ->orWhere('log_name', 'like', $term)
+                    ->orWhere('description', 'like', $term);
+            });
         }
 
         if (filled($this->fromDate)) {
@@ -90,8 +149,30 @@ class AuditLog extends Component
             $query->whereDate('created_at', '<=', $this->toDate);
         }
 
+        $categories = Activity::query()
+            ->whereNotNull('log_name')
+            ->distinct()
+            ->orderBy('log_name')
+            ->pluck('log_name');
+
+        $subjects = Activity::query()
+            ->whereNotNull('subject_type')
+            ->distinct()
+            ->orderBy('subject_type')
+            ->pluck('subject_type')
+            ->mapWithKeys(fn (string $type) => [$type => class_basename($type)]);
+
+        $events = Activity::query()
+            ->whereNotNull('event')
+            ->distinct()
+            ->orderBy('event')
+            ->pluck('event');
+
         return view('livewire.admin.audit-log', [
             'activities' => $query->paginate(20),
+            'categories' => $categories,
+            'subjects' => $subjects,
+            'events' => $events,
         ]);
     }
 }

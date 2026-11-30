@@ -56,6 +56,63 @@
             </div>
 
             <div>
+                <label for="audit-role-filter" class="block text-xs font-semibold text-body-muted mb-1">{{ __('Actor Role') }}</label>
+                <select
+                    id="audit-role-filter"
+                    wire:model.live="roleFilter"
+                    class="w-full rounded-xl border border-primary-border bg-surface px-3 py-2 text-sm text-primary-dark focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                    <option value="">{{ __('All Roles') }}</option>
+                    <option value="admin">{{ __('Admin') }}</option>
+                    <option value="employer">{{ __('Employer') }}</option>
+                    <option value="candidate">{{ __('Candidate') }}</option>
+                    <option value="system">{{ __('System') }}</option>
+                </select>
+            </div>
+
+            <div>
+                <label for="audit-category-filter" class="block text-xs font-semibold text-body-muted mb-1">{{ __('Category') }}</label>
+                <select
+                    id="audit-category-filter"
+                    wire:model.live="categoryFilter"
+                    class="w-full rounded-xl border border-primary-border bg-surface px-3 py-2 text-sm text-primary-dark focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                    <option value="">{{ __('All Categories') }}</option>
+                    @foreach($categories as $category)
+                        <option value="{{ $category }}">{{ ucfirst(str_replace('_', ' ', $category)) }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label for="audit-subject-filter" class="block text-xs font-semibold text-body-muted mb-1">{{ __('Subject Record') }}</label>
+                <select
+                    id="audit-subject-filter"
+                    wire:model.live="subjectFilter"
+                    class="w-full rounded-xl border border-primary-border bg-surface px-3 py-2 text-sm text-primary-dark focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                    <option value="">{{ __('All Subjects') }}</option>
+                    @foreach($subjects as $subjectClass => $subjectLabel)
+                        <option value="{{ $subjectClass }}">{{ $subjectLabel }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label for="audit-event-filter" class="block text-xs font-semibold text-body-muted mb-1">{{ __('Event') }}</label>
+                <select
+                    id="audit-event-filter"
+                    wire:model.live="eventFilter"
+                    class="w-full rounded-xl border border-primary-border bg-surface px-3 py-2 text-sm text-primary-dark focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                    <option value="">{{ __('All Events') }}</option>
+                    @foreach($events as $eventName)
+                        <option value="{{ $eventName }}">{{ ucfirst(str_replace('_', ' ', $eventName)) }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
                 <label for="audit-action-filter" class="block text-xs font-semibold text-body-muted mb-1">{{ __('Action / Keyword') }}</label>
                 <input
                     id="audit-action-filter"
@@ -123,7 +180,7 @@
                             </td>
                             <td class="px-6 py-4">
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-primary-tint text-primary-dark">
-                                    {{ $activity->event ?? 'event' }}
+                                    {{ $activity->event ?: ($activity->log_name ?: 'event') }}
                                 </span>
                             </td>
                             <td class="px-6 py-4 text-body-muted text-xs sm:text-sm leading-relaxed">
