@@ -415,8 +415,19 @@ class ProfileBuilder extends Component
 
         // Attachments: Only mark optional FSL video or PWD ID file as attached if the file genuinely exists on storage
         $slugName = Str::slug($this->firstName.' '.$this->lastName, '_');
-        $this->resumeFilename = ($slugName ?: 'Candidate').'_Resume.pdf';
-        $this->resumePdfPath = $profile->resume_pdf_path;
+        $generatedFilename = ($slugName ?: 'Candidate').'_Resume.pdf';
+        $generatedPath = 'resumes/'.$generatedFilename;
+
+        if (! empty($profile->resume_pdf_path) && Storage::disk('public')->exists($profile->resume_pdf_path) && $profile->resume_pdf_path !== $generatedPath) {
+            $this->resumePdfPath = $profile->resume_pdf_path;
+            $this->resumeFilename = basename($profile->resume_pdf_path);
+            $bytes = Storage::disk('public')->size($profile->resume_pdf_path);
+            $this->resumeFileSize = max(1, (int) round($bytes / 1024)).' KB';
+            $this->hasCustomUploadedResume = true;
+        } else {
+            $this->resumeFilename = $generatedFilename;
+            $this->resumePdfPath = $profile->resume_pdf_path;
+        }
 
         if (! empty($profile->fsl_video_path) && Storage::disk('public')->exists($profile->fsl_video_path)) {
             $this->fslVideoPath = $profile->fsl_video_path;
@@ -470,7 +481,7 @@ class ProfileBuilder extends Component
             $this->medCertFileSize = '';
         }
 
-        if ($this->currentStep === 4) {
+        if ($this->currentStep === 4 && ! $this->hasCustomUploadedResume) {
             $this->generateResumePdf();
         }
     }
@@ -1118,7 +1129,7 @@ class ProfileBuilder extends Component
 
         $this->currentStep = $step;
 
-        if ($this->currentStep === 4) {
+        if ($this->currentStep === 4 && ! $this->hasCustomUploadedResume) {
             $this->generateResumePdf();
         }
 
@@ -1142,7 +1153,7 @@ class ProfileBuilder extends Component
             $this->currentStep++;
         }
 
-        if ($this->currentStep === 4) {
+        if ($this->currentStep === 4 && ! $this->hasCustomUploadedResume) {
             $this->generateResumePdf();
         }
 
@@ -1704,7 +1715,9 @@ class ProfileBuilder extends Component
 
     public function downloadResume()
     {
-        $this->generateResumePdf();
+        if (! $this->hasCustomUploadedResume || empty($this->resumePdfPath)) {
+            $this->generateResumePdf();
+        }
 
         return Storage::disk('public')->download($this->resumePdfPath, $this->resumeFilename, [
             'Content-Type' => 'application/pdf',
@@ -1713,7 +1726,9 @@ class ProfileBuilder extends Component
 
     public function previewResume(): void
     {
-        $this->generateResumePdf();
+        if (! $this->hasCustomUploadedResume || empty($this->resumePdfPath)) {
+            $this->generateResumePdf();
+        }
         $this->showResumePreviewModal = true;
     }
 

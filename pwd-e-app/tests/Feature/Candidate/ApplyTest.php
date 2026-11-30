@@ -151,3 +151,22 @@ test('candidate can upload a pdf cover letter and employer can view it', functio
 
     $response->assertOk();
 });
+
+test('custom uploaded resume in profile builder is preserved and visible on apply page', function () {
+    Storage::fake('public');
+    $this->actingAs($this->candidate);
+
+    Storage::disk('public')->put('resumes/my_custom_cv.pdf', '%PDF-1.4 sample');
+    $this->candidate->candidateProfile->update(['resume_pdf_path' => 'resumes/my_custom_cv.pdf']);
+
+    Livewire::test(\App\Livewire\Candidate\ProfileBuilder::class)
+        ->assertSet('hasCustomUploadedResume', true)
+        ->assertSet('resumeFilename', 'my_custom_cv.pdf')
+        ->call('goToStep', 4)
+        ->assertSet('resumePdfPath', 'resumes/my_custom_cv.pdf');
+
+    Livewire::test(Apply::class, ['job' => $this->job])
+        ->assertSet('includeResume', true)
+        ->assertSee('my_custom_cv.pdf')
+        ->assertSee('View PDF');
+});

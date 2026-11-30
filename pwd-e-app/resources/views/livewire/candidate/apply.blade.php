@@ -202,12 +202,25 @@
                             </div>
 
                             @if($candidateProfile?->resume_pdf_path)
-                                <div class="rounded-lg bg-white/80 p-3 border border-primary-border/60 text-xs text-body-muted space-y-1">
-                                    <div class="flex items-center gap-1.5 text-secondary font-semibold">
-                                        <svg class="size-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
-                                        <span>{{ __('Profile PDF attached') }}</span>
+                                @php
+                                    $savedResumeName = basename($candidateProfile->resume_pdf_path);
+                                    $savedResumeUrl = \Illuminate\Support\Facades\Storage::disk('public')->exists($candidateProfile->resume_pdf_path)
+                                        ? \Illuminate\Support\Facades\Storage::disk('public')->url($candidateProfile->resume_pdf_path)
+                                        : null;
+                                @endphp
+                                <div class="rounded-lg bg-white/80 p-3 border border-primary-border/60 text-xs text-body-muted space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-1.5 text-secondary font-semibold min-w-0">
+                                            <svg class="size-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                            <span class="truncate" title="{{ $savedResumeName }}">{{ $savedResumeName }}</span>
+                                        </div>
+                                        @if($savedResumeUrl)
+                                            <a href="{{ $savedResumeUrl }}" target="_blank" rel="noopener noreferrer" class="shrink-0 text-[11px] font-bold text-primary hover:underline">
+                                                {{ __('View PDF') }}
+                                            </a>
+                                        @endif
                                     </div>
-                                    <p class="text-[11px] text-body-muted">{{ __('Will use your current saved résumé unless you upload a new one below.') }}</p>
+                                    <p class="text-[11px] text-body-muted">{{ __('Will use your saved résumé from your profile unless you upload a new one below.') }}</p>
                                 </div>
                             @endif
 
