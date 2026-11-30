@@ -112,7 +112,7 @@
                 @php
                     $jobTitle = $invite->jobPosting?->title ?? $invite->data['job_title'] ?? 'Open Position';
                     $employerName = $invite->employerProfile?->company_name ?? $invite->data['employer_name'] ?? 'Verified Employer';
-                    $actionUrl = $invite->jobPosting ? route('candidate.apply', $invite->jobPosting) : ($invite->data['action_url'] ?? '#');
+                    $actionUrl = $invite->jobPosting ? route('candidate.jobs', $invite->jobPosting) : ($invite->data['action_url'] ?? '#');
                     $personalMsg = $invite->personal_message ?? $invite->data['personal_message'] ?? null;
                 @endphp
                 <div class="p-5 rounded-2xl bg-gradient-to-r from-sky-50 to-indigo-50/40 border border-sky-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
