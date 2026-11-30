@@ -1,9 +1,11 @@
 # CURRENT-STATE.md
 
-_Last updated: 2026-11-18 — branch `dev`_
+_Last updated: 2026-11-30 — branch `master` @ `aa3ca59`_
+
+**Latest verification (30 Nov 2026):** 239/239 Pest tests passing (1,419 assertions); working tree clean. See `HANDOFF.md` for the current next action.
 
 ## Phase
-Implementation in progress. **Core demo features target: November 22, 2026. Hard deadline: December 1, 2026.** 13 days remaining.
+Implementation complete for the demo scope. **Hard deadline: December 1, 2026 — 1 day remaining.** Remaining work is test hygiene, documentation sync, and the accessibility/AT audit.
 
 ---
 
@@ -40,7 +42,7 @@ Implementation in progress. **Core demo features target: November 22, 2026. Hard
   - Fixed SQL like escaping bug in [PublicListing.php](file:///C:/Users/ay/Projects/pwd-e/pwd-e-app/app/Livewire/Jobs/PublicListing.php).
   - Removed remaining `wire:navigate` instances in employer job views and desktop user menu for strict D-02 plain-page navigation compliance.
   - Added exhaustive integration test suite in [ComponentIntegrityTest.php](file:///C:/Users/ay/Projects/pwd-e/pwd-e-app/tests/Feature/ComponentIntegrityTest.php).
-- **Tests & Quality**: 108/108 Pest tests passing, 13/13 JS predictive text tests passing, Tailwind v4 / Vite asset build clean.
+- **Tests & Quality**: 239/239 Pest tests passing (1,419 assertions), 13/13 JS predictive text tests passing, Tailwind v4 / Vite asset build clean.
 
 ## Done — Docs & Decisions ✅
 - Project proposal (Chapter 1) with features, roles, and workflow.

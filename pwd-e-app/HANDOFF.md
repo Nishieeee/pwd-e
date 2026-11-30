@@ -16,11 +16,11 @@
   - Added official printable BIR RA 10524 Statutory Tax Certification summary in `workforce.blade.php`.
   - Added multi-state verification recovery handling in `verification-pending.blade.php`.
   - Added comprehensive component integrity suite (`ComponentIntegrityTest.php`).
-  - 108/108 Pest tests passing, 13/13 JS tests passing, asset build verified.
+  - 239/239 Pest tests passing (1,419 assertions), 13/13 JS tests passing, asset build verified.
 
 ## State of the code
 - End-to-end main flow operational: Browse → Job Matches → Single-Page Apply (with voice/predictive/credentials) → Employer Review & Interview Scheduling → Hire → Workforce Record & RA 10524 Tax Incentives.
-- 108 tests passing; build clean.
+- 239/239 tests passing (1,419 assertions); build clean; `master` clean at `aa3ca59` (stale test assertions fixed).
 
 ## Next concrete action
 Mobile-first audit (320–412px viewports) and automated axe-core / Pa11y WCAG 2.1 AA verification across the main flow pages. See `TASKS-PRESENTATION-V2.md` Phase 7.

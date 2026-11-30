@@ -1,6 +1,6 @@
 # DATABASE.md
 
-Authoritative schema reference. Synced against PostgreSQL 18 on 2026-11-12.
+Authoritative schema reference. Reconstructed from the migration set against PostgreSQL 18 on 2026-11-30 (58 migrations, 49 tables).
 _Confirm before writing new migrations._
 
 ---
@@ -247,3 +247,36 @@ Pivot — what a **specific job posting** provides (may differ from employer-wid
 - **Soft deletes:** `job_postings`, `applications`; keep `workforce_records` permanently for RA 10524 reporting.
 - **Indexes:** all FKs; `job_postings.status`; `applications.status`; `notifications.(user_id, read_at)`; `user_word_history.(user_id, word)`.
 - Every read of a `*_path` or disability field writes an `activity_log` entry (SEC-03).
+
+---
+
+## Schema Addendum (2026-11-30)
+
+Tables created after the 2026-11-12 sync:
+
+| Table | Purpose | Key columns |
+|---|---|---|
+| `candidate_trainings` | Trainings and seminars | `candidate_profile_id`, `title`, provider, dates, description |
+| `candidate_achievements` | Awards, competitions, hackathons | `candidate_profile_id`, `title`, `issuer`, `category`, `year_achieved`, `url` |
+| `employer_branches` | Multiple employer sites | `employer_profile_id`, `name`, chopped address, `contact_phone`, `is_headquarters` |
+| `job_invitations` | Employer-initiated invitations to apply | `employer_profile_id`, `job_posting_id`, `candidate_profile_id`, `status`, message, withdrawal fields |
+| `application_messages` | Application-scoped chat and system events | `application_id`, `sender_id`, `body`, `type`, `metadata`, `read_at` |
+| `account_links` | Candidate ↔ employer identity link for role switching | `employer_user_id`, `candidate_user_id`, `linked_by_user_id`, unique pair |
+| `platform_settings` | Admin-configurable key/value settings | `key`, `value`, `updated_by` — seeded `pwd_tax_deduction_rate = 20` |
+| `education_levels` | Education selection taxonomy | `name`, ordering |
+| `skill_options` | Skill autocomplete taxonomy | `name`, category |
+| `language_options` | Language selection taxonomy | `name` |
+| `location_countries` | PSGC country reference | `name`, code |
+| `location_cities` | PSGC city/municipality reference | `name`, province, code |
+| `location_barangays` | PSGC barangay reference | `name`, city, code |
+
+Column-level additions after 2026-11-12:
+
+- `users`: `phone`, `medical_certificate_path`, `pwd_document_type`.
+- `candidate_profiles`: `disability_types`, `highest_education`, chopped address (`street_address`, `country`, `province`, `city`, `barangay`, `zip_code`), avatar/photo path.
+- `employer_profiles`: `company_type`, `contact_phone`, chopped HQ address, branch registration fields.
+- `job_postings`: `employer_branch_id`, chopped address fields.
+- `applications`: `resume_path`, `cover_letter_pdf_path`, `application_materials` (json), `requested_documents` (json), `interview_checklist` (json), `interview_accepted_at`, `offer_details` (json), `offer_extended_at`, `offer_accepted_at`, `offer_declined_at`, `multi_offer_ignored_at`, `rejected_at`, `rejection_reason`, `reapplied_from_id`.
+- `verification_requests`: `verification_checklist` (json); `type` widened to string(32) for `medical_certificate`.
+- `workforce_records`: `ended_reason`, `ended_notes`, `separation_status`, `separation_notice_at`, `candidate_response_at`, `candidate_dispute_reason`; soft deletes.
+

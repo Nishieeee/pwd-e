@@ -40,7 +40,7 @@ Candidates build profiles by voice or form and may attach a Filipino Sign Langua
 
 | Layer | Choice |
 |---|---|
-| Backend | Laravel 11 (PHP 8.2+) |
+| Backend | Laravel 13 (PHP 8.3+) |
 | Auth and roles | Laravel Fortify, spatie/laravel-permission |
 | Database | PostgreSQL 18 (D-06) |
 | Frontend | Blade, Livewire, Alpine.js, Tailwind CSS |
