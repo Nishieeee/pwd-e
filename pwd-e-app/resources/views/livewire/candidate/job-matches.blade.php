@@ -289,9 +289,21 @@
                             </div>
                         </div>
 
-                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#E8F5E9] text-[#176B47] border border-[#A5D6A7]">
-                            {{ $selectedJob->score }}% Overall Match
-                        </span>
+                        <div class="flex items-center gap-2">
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#E8F5E9] text-[#176B47] border border-[#A5D6A7]">
+                                {{ $selectedJob->score }}% Overall Match
+                            </span>
+                            @if($selectedJob->employerProfile?->user_id)
+                                <button type="button"
+                                        x-data
+                                        @click="$dispatch('open-report-modal', { userId: {{ $selectedJob->employerProfile->user_id }}, subjectName: @js($selectedJob->employerProfile->company_name), contextType: 'job_posting', contextId: {{ $selectedJob->id }} })"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-red-200 bg-red-50/70 text-[11px] font-semibold text-red-700 hover:bg-red-100 transition-colors cursor-pointer"
+                                        title="{{ __('Report Employer or Job Posting') }}">
+                                    <svg class="size-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2z"/></svg>
+                                    <span>{{ __('Report') }}</span>
+                                </button>
+                            @endif
+                        </div>
                     </div>
 
                     @if($selectedJobBreakdown)

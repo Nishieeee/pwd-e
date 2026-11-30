@@ -258,6 +258,10 @@
         </main>
     </div>
 
+    @auth
+        <livewire:report-user-modal />
+    @endauth
+
     @persist('toast')
         <flux:toast.group>
             <flux:toast />

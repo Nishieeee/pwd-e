@@ -8,6 +8,7 @@ use App\Models\EmployerProfile;
 use App\Models\JobPosting;
 use App\Models\PlatformSetting;
 use App\Models\User;
+use App\Models\UserReport;
 use App\Models\VerificationRequest;
 use App\Models\WorkforceRecord;
 use Flux\Flux;
@@ -30,6 +31,10 @@ class Dashboard extends Component
     public ?int $reviewingDisputeId = null;
 
     public string $disputeResolutionNotes = '';
+
+    public ?int $reviewingReportId = null;
+
+    public string $reportAdminNotes = '';
 
     public function mount(): void
     {
@@ -166,6 +171,65 @@ class Dashboard extends Component
         Flux::toast(variant: 'success', text: __('Separation finalized. Workforce record moved to separated status.'));
     }
 
+    public function openReportModal(int $id): void
+    {
+        $user = Auth::user();
+        if (! $user || ! $user->isAdmin()) {
+            abort(403);
+        }
+
+        $this->reviewingReportId = $id;
+        $this->reportAdminNotes = '';
+    }
+
+    public function closeReportModal(): void
+    {
+        $this->reviewingReportId = null;
+        $this->reportAdminNotes = '';
+    }
+
+    public function resolveUserReport(string $resolution): void
+    {
+        $user = Auth::user();
+        if (! $user || ! $user->isAdmin() || ! $this->reviewingReportId) {
+            abort(403);
+        }
+
+        if (! in_array($resolution, [UserReport::STATUS_RESOLVED, UserReport::STATUS_DISMISSED], true)) {
+            return;
+        }
+
+        $report = UserReport::with(['reporter', 'reportedUser'])
+            ->where('status', UserReport::STATUS_PENDING)
+            ->findOrFail($this->reviewingReportId);
+
+        $notes = trim($this->reportAdminNotes);
+
+        $report->update([
+            'status' => $resolution,
+            'admin_notes' => $notes !== '' ? $notes : null,
+            'reviewed_by' => $user->id,
+            'reviewed_at' => now(),
+        ]);
+
+        if (function_exists('activity')) {
+            activity('moderation')
+                ->performedOn($report)
+                ->causedBy($user)
+                ->withProperties([
+                    'status' => $resolution,
+                    'reported_user_id' => $report->reported_user_id,
+                    'admin_notes' => $notes !== '' ? $notes : null,
+                ])
+                ->log('Admin marked user report #'.$report->id.' as '.$resolution);
+        }
+
+        $this->closeReportModal();
+        Flux::toast(variant: 'success', text: $resolution === UserReport::STATUS_RESOLVED
+            ? __('Report marked as resolved.')
+            : __('Report dismissed.'));
+    }
+
     public function getSelectableRequestIds(): array
     {
         $query = VerificationRequest::whereIn('status', ['pending', 'needs_more_docs']);
@@ -233,6 +297,17 @@ class Dashboard extends Component
                 ->find($this->reviewingDisputeId)
             : null;
 
+        $pendingReports = UserReport::with(['reporter', 'reportedUser.employerProfile'])
+            ->where('status', UserReport::STATUS_PENDING)
+            ->latest()
+            ->get();
+
+        $reviewingReport = $this->reviewingReportId
+            ? UserReport::with(['reporter', 'reportedUser.employerProfile'])
+                ->where('status', UserReport::STATUS_PENDING)
+                ->find($this->reviewingReportId)
+            : null;
+
         return view('livewire.admin.dashboard', [
             'usersByRole' => $usersByRole,
             'stats' => $stats,
@@ -241,6 +316,8 @@ class Dashboard extends Component
             'pendingCounts' => $pendingCounts,
             'disputedSeparations' => $disputedSeparations,
             'reviewingDisputeRecord' => $reviewingDisputeRecord,
+            'pendingReports' => $pendingReports,
+            'reviewingReport' => $reviewingReport,
         ]);
     }
 }

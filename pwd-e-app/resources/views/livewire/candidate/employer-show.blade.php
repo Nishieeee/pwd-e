@@ -41,6 +41,15 @@
                 <span aria-hidden="true">&larr;</span>
                 <span>{{ __('Back to Job Matches') }}</span>
             </a>
+            @if(auth()->check() && !auth()->user()->isAdmin() && $employer->user_id)
+                <button type="button"
+                        x-data
+                        @click="$dispatch('open-report-modal', { userId: {{ $employer->user_id }}, subjectName: @js($employer->company_name), contextType: 'employer_profile', contextId: {{ $employer->id }} })"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 bg-red-50/70 text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors cursor-pointer">
+                    <svg class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2z"/></svg>
+                    <span>{{ __('Report Employer') }}</span>
+                </button>
+            @endif
         @endif
     </div>
 

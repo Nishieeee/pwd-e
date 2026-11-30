@@ -397,6 +397,14 @@
                             <svg class="size-3.5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                             <span>{{ __('View Profile') }}</span>
                         </a>
+                        <button type="button"
+                                x-data
+                                @click="$dispatch('open-report-modal', { userId: {{ $candidate->user_id }}, subjectName: @js($candidate->user?->name ?? 'Candidate'), contextType: 'candidate_profile', contextId: {{ $candidate->id }} })"
+                                class="inline-flex items-center justify-center px-2.5 py-2 rounded-xl border border-red-200 bg-red-50/70 text-red-700 hover:bg-red-100 transition-colors cursor-pointer"
+                                title="{{ __('Report Candidate') }}"
+                                aria-label="{{ __('Report Candidate') }}">
+                            <svg class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2z"/></svg>
+                        </button>
 
                         @php
                             $pendingInvite = $candidate->jobInvitations?->first();

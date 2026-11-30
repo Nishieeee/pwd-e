@@ -121,6 +121,55 @@
         </section>
     @endif
 
+    @if(($pendingReports ?? collect())->isNotEmpty())
+        <!-- User & Employer Safety Reports Queue -->
+        <section id="user-reports" class="rounded-2xl border border-amber-200 bg-white shadow-sm overflow-hidden" aria-labelledby="user-reports-heading">
+            <div class="px-5 py-4 border-b border-amber-100 bg-amber-50/60 flex items-center justify-between gap-4">
+                <div>
+                    <h2 id="user-reports-heading" class="font-heading text-sm font-bold text-amber-950">
+                        {{ __('User & Employer Compliance Reports') }}
+                    </h2>
+                    <p class="text-xs text-amber-900 mt-0.5">
+                        {{ __('Reports submitted by candidates and employers regarding discriminatory conduct, accessibility, or safety concerns.') }}
+                    </p>
+                </div>
+                <span class="rounded-full bg-amber-100 text-amber-900 border border-amber-200 px-2.5 py-0.5 text-xs font-bold tabular-nums">
+                    {{ $pendingReports->count() }} {{ __('Pending') }}
+                </span>
+            </div>
+
+            <div class="divide-y divide-gray-100">
+                @foreach($pendingReports as $report)
+                    <div class="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-0.5 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-bold text-sm text-primary-dark">
+                                    {{ $report->reportedUser?->employerProfile?->company_name ?? $report->reportedUser?->name ?? __('Account') }}
+                                </span>
+                                <span class="rounded-full bg-gray-100 text-gray-700 px-2 py-0.5 text-[11px] font-medium capitalize">
+                                    {{ $report->reportedUser?->role ?? 'user' }}
+                                </span>
+                                <span class="rounded-full bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 text-[11px] font-semibold">
+                                    {{ $report->reasonLabel() }}
+                                </span>
+                            </div>
+                            <p class="text-xs text-body-muted truncate">
+                                {{ __('Reported by :name', ['name' => $report->reporter?->name ?? 'User']) }}
+                                &mdash;
+                                <span class="italic">"{{ Str::limit($report->details, 90) }}"</span>
+                            </p>
+                        </div>
+                        <button type="button"
+                                wire:click="openReportModal({{ $report->id }})"
+                                class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary-dark text-white text-xs font-bold hover:bg-primary transition-colors cursor-pointer shrink-0">
+                            <span>{{ __('Review Report') }}</span>
+                        </button>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     <!-- Statutory Tax Incentive Rate Setting (REV-07) -->
     <section class="rounded-2xl border border-primary-border bg-white p-5 sm:p-6 shadow-sm" aria-labelledby="tax-rate-config-heading">
         <form wire:submit="saveTaxDeductionRate" class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -613,9 +662,7 @@
                             <span>{{ __('Candidate Formal Statement:') }}</span>
                             <span class="font-normal text-body-muted">{{ $reviewingDisputeRecord->candidate_response_at?->format('M d, Y h:i A') }}</span>
                         </div>
-                        <p class="text-xs text-red-950 whitespace-pre-wrap leading-relaxed italic">
-                            "{{ $reviewingDisputeRecord->candidate_dispute_reason ?? __('No written statement provided.') }}"
-                        </p>
+                        <p class="text-xs text-red-950 whitespace-pre-wrap leading-relaxed italic">"{{ trim($reviewingDisputeRecord->candidate_dispute_reason ?? __('No written statement provided.')) }}"</p>
                     </div>
 
                     <div class="rounded-xl border border-gray-200 bg-surface p-3.5 space-y-1.5 text-xs text-body-muted">
@@ -625,18 +672,20 @@
                         </div>
                         <div class="flex justify-between">
                             <span class="font-semibold text-primary-dark">{{ __('Proposed Reason:') }}</span>
-                            <span class="capitalize">{{ $reviewingDisputeRecord->ended_reason }}</span>
+                            <span class="capitalize">{{ str_replace('_', ' ', (string) ($reviewingDisputeRecord->ended_reason ?? '—')) }}</span>
                         </div>
                         <div class="flex justify-between">
                             <span class="font-semibold text-primary-dark">{{ __('Effective Date:') }}</span>
                             <span>{{ $reviewingDisputeRecord->ended_at?->format('M d, Y') ?? '—' }}</span>
                         </div>
-                        @if($reviewingDisputeRecord->ended_notes)
-                            <div class="pt-1 border-t border-gray-200/70">
-                                <span class="font-semibold text-primary-dark block mb-0.5">{{ __('Employer Notice Remarks:') }}</span>
-                                <p class="text-xs italic">{{ $reviewingDisputeRecord->ended_notes }}</p>
-                            </div>
-                        @endif
+                        <div class="pt-1.5 mt-1.5 border-t border-gray-200/70">
+                            <span class="font-semibold text-primary-dark block mb-0.5">{{ __('Employer Justification / Remarks:') }}</span>
+                            @if(filled($reviewingDisputeRecord->ended_notes))
+                                <p class="text-xs text-primary-dark whitespace-pre-wrap leading-relaxed italic">"{{ trim($reviewingDisputeRecord->ended_notes) }}"</p>
+                            @else
+                                <p class="text-xs text-body-muted italic">{{ __('No written remarks provided by the employer.') }}</p>
+                            @endif
+                        </div>
                     </div>
 
                     <div class="space-y-1.5">
@@ -665,6 +714,67 @@
                                 wire:click="rejectSeparationDispute"
                                 class="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 shadow-xs cursor-pointer">
                             {{ __('Reject Separation & Retain') }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    <!-- Admin User Report Review Modal -->
+    @if($reviewingReport)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="{{ __('Review Compliance Report') }}">
+            <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 sm:p-8 shadow-xl space-y-5" wire:click.stop>
+                <div class="flex items-start justify-between border-b border-primary-border pb-3">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 mb-1">
+                            {{ __('User & Employer Moderation') }}
+                        </span>
+                        <h2 class="font-heading text-lg font-bold text-primary-dark">
+                            {{ $reviewingReport->reportedUser?->employerProfile?->company_name ?? $reviewingReport->reportedUser?->name ?? __('Reported Account') }}
+                        </h2>
+                        <p class="text-xs text-body-muted mt-0.5">
+                            {{ __('Reported by :reporter (:role)', ['reporter' => $reviewingReport->reporter?->name ?? 'User', 'role' => ucfirst((string) ($reviewingReport->reporter?->role ?? 'user'))]) }}
+                            &bull; {{ $reviewingReport->created_at?->format('M d, Y h:i A') }}
+                        </p>
+                    </div>
+                    <button type="button" wire:click="closeReportModal" class="text-body-muted hover:text-primary-dark text-lg" aria-label="{{ __('Close') }}">&times;</button>
+                </div>
+
+                <div class="space-y-4 text-xs">
+                    <div class="rounded-xl border border-red-200 bg-red-50/50 p-4 space-y-2">
+                        <div class="font-bold text-red-900 border-b border-red-200/60 pb-1.5">
+                            {{ $reviewingReport->reasonLabel() }}
+                        </div>
+                        <p class="text-xs text-red-950 whitespace-pre-wrap leading-relaxed">"{{ trim($reviewingReport->details) }}"</p>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="reportAdminNotes" class="block text-xs font-semibold text-primary-dark">
+                            {{ __('Admin Moderation Notes (Optional)') }}
+                        </label>
+                        <textarea id="reportAdminNotes"
+                                  wire:model="reportAdminNotes"
+                                  rows="3"
+                                  placeholder="{{ __('Record investigation findings or action taken...') }}"
+                                  class="w-full rounded-xl border border-primary-border px-3 py-2 text-xs text-primary-dark focus:border-primary focus:outline-none"></textarea>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-primary-border">
+                    <button type="button" wire:click="closeReportModal" class="rounded-lg border border-primary-border px-3.5 py-2 text-xs font-semibold text-primary-dark hover:bg-primary-tint cursor-pointer">
+                        {{ __('Close') }}
+                    </button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button"
+                                wire:click="resolveUserReport('dismissed')"
+                                class="rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer">
+                            {{ __('Dismiss Report') }}
+                        </button>
+                        <button type="button"
+                                wire:click="resolveUserReport('resolved')"
+                                class="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 shadow-xs cursor-pointer">
+                            {{ __('Mark Resolved') }}
                         </button>
                     </div>
                 </div>
