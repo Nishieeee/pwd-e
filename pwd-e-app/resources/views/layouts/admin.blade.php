@@ -219,6 +219,16 @@
                         <span class="flex-1">Inclusive Lexicon</span>
                     </a>
 
+                    <!-- Accessibility Auditor -->
+                    <a href="{{ route('admin.accessibility') }}"
+                       class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 {{ request()->routeIs('admin.accessibility') ? 'bg-[#244F73] text-white shadow-sm' : 'text-gray-300 hover:text-white hover:bg-white/5' }}"
+                       @if(request()->routeIs('admin.accessibility')) aria-current="page" @endif>
+                        <svg class="w-4 h-4 shrink-0 {{ request()->routeIs('admin.accessibility') ? 'text-white' : 'text-gray-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span class="flex-1">Accessibility Auditor</span>
+                    </a>
+
                     <!-- Audit Log -->
                     <a href="{{ route('admin.audit-log') }}"
                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 {{ request()->routeIs('admin.audit-log') ? 'bg-[#244F73] text-white shadow-sm' : 'text-gray-300 hover:text-white hover:bg-white/5' }}"

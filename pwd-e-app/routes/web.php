@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\VerificationDocumentController;
 use App\Http\Controllers\Employer\ApplicantDocumentController;
+use App\Livewire\Admin\AccessibilityAuditor;
 use App\Livewire\Admin\AuditLog;
 use App\Livewire\Admin\Dashboard as AdminDashboard;
 use App\Livewire\Admin\Lexicon;
@@ -9,8 +10,8 @@ use App\Livewire\Admin\Users;
 use App\Livewire\Admin\VerificationQueue;
 use App\Livewire\Candidate\ApplicationsTracker;
 use App\Livewire\Candidate\Apply;
-use App\Livewire\Candidate\EmployerShow;
 use App\Livewire\Candidate\Dashboard as CandidateDashboard;
+use App\Livewire\Candidate\EmployerShow;
 use App\Livewire\Candidate\JobMatches;
 use App\Livewire\Candidate\ProfileBuilder;
 use App\Livewire\Candidate\ShowProfile;
@@ -19,6 +20,7 @@ use App\Livewire\Employer\Dashboard as EmployerDashboard;
 use App\Livewire\Employer\Jobs\Create;
 use App\Livewire\Employer\Jobs\Edit;
 use App\Livewire\Employer\Jobs\Index;
+use App\Livewire\Employer\Profile;
 use App\Livewire\Employer\Talents;
 use App\Livewire\Employer\Workforce;
 use App\Livewire\Jobs\PublicListing;
@@ -40,6 +42,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('users', Users::class)->name('users');
     Route::get('lexicon', Lexicon::class)->name('lexicon');
     Route::get('audit-log', AuditLog::class)->name('audit-log');
+    Route::get('accessibility', AccessibilityAuditor::class)->name('accessibility');
     Route::get('verifications', VerificationQueue::class)->name('verifications.index');
     Route::get('verifications/{verificationRequest}/document', [VerificationDocumentController::class, 'show'])->name('verifications.document');
 });
@@ -81,7 +84,7 @@ Route::middleware(['auth', 'account.verified', 'role:employer'])->prefix('employ
     Route::get('/candidates/{candidateProfile}', ShowProfile::class)->name('candidates.show');
     Route::get('/applicants', Applicants::class)->name('applicants');
     Route::get('/workforce', Workforce::class)->name('workforce');
-    Route::get('/profile', \App\Livewire\Employer\Profile::class)->name('profile');
+    Route::get('/profile', Profile::class)->name('profile');
 });
 
 require __DIR__.'/settings.php';
