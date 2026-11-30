@@ -1,6 +1,6 @@
 <x-layouts::auth :title="__('Account Verification Status')">
     <div class="flex flex-col gap-6">
-        <x-auth-header :title="__('Account Verification Status')" :description="__('Your account credentials and statutory accreditation documents are reviewed by the PESO / LGU administrator under RA 10524.')" />
+        <x-auth-header :title="__('Account Verification Status')" :description="__('Your account credentials and registration documents are reviewed by a PWD-E administrator under RA 10524 before your account is activated.')" />
 
         @livewire('auth.resubmit-verification')
 

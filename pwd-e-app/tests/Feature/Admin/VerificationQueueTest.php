@@ -1,9 +1,12 @@
 <?php
 
+use App\Livewire\Admin\Dashboard;
 use App\Livewire\Admin\VerificationQueue;
+use App\Livewire\Auth\ResubmitVerification;
 use App\Models\User;
 use App\Models\VerificationRequest;
 use App\Notifications\VerificationStatusUpdated;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -28,7 +31,7 @@ function makePendingRequest(string $type = 'pwd_id'): array
         'user_id' => $user->id,
         'type' => $type,
         'id_number' => 'ID-123',
-        'document_path' => null,
+        'document_path' => $type === 'business_permit' ? 'verifications/business_permits/seed.pdf' : null,
         'status' => 'pending',
     ]);
 
@@ -192,6 +195,63 @@ test('admin can multi approve verification requests in queue', function () {
     Notification::assertSentTo($user2, VerificationStatusUpdated::class);
 });
 
+test('employer requests without a registration document cannot be approved', function () {
+    Notification::fake();
+
+    $admin = User::factory()->create(['role' => 'admin', 'status' => 'active', 'verified_at' => now()]);
+    $admin->assignRole('admin');
+
+    $user = User::factory()->create(['role' => 'employer', 'status' => 'pending', 'verified_at' => null]);
+    $user->assignRole('employer');
+
+    $vr = VerificationRequest::create([
+        'user_id' => $user->id,
+        'type' => 'business_permit',
+        'id_number' => 'BP-NO-DOC',
+        'document_path' => null,
+        'status' => 'pending',
+    ]);
+
+    Livewire::actingAs($admin)
+        ->test(VerificationQueue::class)
+        ->call('checkAllCriteria', $vr->id)
+        ->call('approve', $vr->id)
+        ->assertHasErrors(["checklist.{$vr->id}"]);
+
+    expect($vr->fresh()->status)->toBe('pending');
+    expect($user->fresh()->verified_at)->toBeNull();
+
+    Notification::assertNotSentTo($user, VerificationStatusUpdated::class);
+});
+
+test('bulk approve skips employer requests with no registration document attached', function () {
+    Notification::fake();
+
+    $admin = User::factory()->create(['role' => 'admin', 'status' => 'active', 'verified_at' => now()]);
+    $admin->assignRole('admin');
+
+    [, $pwdVr] = makePendingRequest('pwd_id');
+
+    $empUser = User::factory()->create(['role' => 'employer', 'status' => 'pending', 'verified_at' => null]);
+    $empUser->assignRole('employer');
+    $empVr = VerificationRequest::create([
+        'user_id' => $empUser->id,
+        'type' => 'business_permit',
+        'id_number' => 'BP-NO-DOC',
+        'document_path' => null,
+        'status' => 'pending',
+    ]);
+
+    Livewire::actingAs($admin)
+        ->test(VerificationQueue::class)
+        ->set('selectedIds', [$pwdVr->id, $empVr->id])
+        ->call('bulkApprove');
+
+    expect($pwdVr->fresh()->status)->toBe('approved');
+    expect($empVr->fresh()->status)->toBe('pending');
+    expect($empUser->fresh()->status)->toBe('pending');
+});
+
 test('admin can multi reject verification requests with feedback reason in queue', function () {
     Notification::fake();
 
@@ -230,7 +290,7 @@ test('candidate pending screen displays admin document request and allows reuplo
     [$candidate, $vr] = makePendingRequest('pwd_id');
 
     Livewire::actingAs($admin)
-        ->test(\App\Livewire\Admin\Dashboard::class)
+        ->test(Dashboard::class)
         ->call('openSingleReview', $vr->id)
         ->set('singleReviewNote', 'Please re-upload a clearer copy of your PWD ID and attach your Fit-to-Work Medical Certificate.')
         ->call('requestMoreDocsSingle', $vr->id)
@@ -245,11 +305,11 @@ test('candidate pending screen displays admin document request and allows reuplo
         ->assertSee('Please re-upload a clearer copy of your PWD ID and attach your Fit-to-Work Medical Certificate.')
         ->assertSee('Submit Requested Verification Document(s)');
 
-    $clearPwdId = \Illuminate\Http\UploadedFile::fake()->create('clear_pwd_id.png', 300, 'image/png');
-    $clearMedCert = \Illuminate\Http\UploadedFile::fake()->create('fit_to_work.pdf', 400, 'application/pdf');
+    $clearPwdId = UploadedFile::fake()->create('clear_pwd_id.png', 300, 'image/png');
+    $clearMedCert = UploadedFile::fake()->create('fit_to_work.pdf', 400, 'application/pdf');
 
     Livewire::actingAs($candidate)
-        ->test(\App\Livewire\Auth\ResubmitVerification::class)
+        ->test(ResubmitVerification::class)
         ->set('documentType', 'both')
         ->set('idNumber', 'PWD-CLEAR-2026')
         ->set('medicalCertificateNumber', 'MED-CLEAR-2026')

@@ -4,6 +4,8 @@ use App\Models\CandidateProfile;
 use App\Models\EmployerProfile;
 use App\Models\User;
 use App\Models\VerificationRequest;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Fortify\Features;
 use Spatie\Permission\Models\Role;
 
@@ -32,10 +34,10 @@ test('registration screen can be rendered', function () {
 });
 
 test('candidate turning 18 today can register by multi-selecting both pwd id and medical certificate checkboxes', function () {
-    \Illuminate\Support\Facades\Storage::fake('private');
+    Storage::fake('private');
 
-    $pwdFile = \Illuminate\Http\UploadedFile::fake()->create('pwd_id.pdf', 300, 'application/pdf');
-    $medFile = \Illuminate\Http\UploadedFile::fake()->create('med_cert.pdf', 400, 'application/pdf');
+    $pwdFile = UploadedFile::fake()->create('pwd_id.pdf', 300, 'application/pdf');
+    $medFile = UploadedFile::fake()->create('med_cert.pdf', 400, 'application/pdf');
 
     $response = $this->post(route('register.store'), [
         'role' => 'candidate',
@@ -66,8 +68,8 @@ test('candidate turning 18 today can register by multi-selecting both pwd id and
         ->and($user->pwd_id_path)->not->toBeNull()
         ->and($user->medical_certificate_path)->not->toBeNull();
 
-    \Illuminate\Support\Facades\Storage::disk('private')->assertExists($user->pwd_id_path);
-    \Illuminate\Support\Facades\Storage::disk('private')->assertExists($user->medical_certificate_path);
+    Storage::disk('private')->assertExists($user->pwd_id_path);
+    Storage::disk('private')->assertExists($user->medical_certificate_path);
 
     $vr = VerificationRequest::where('user_id', $user->id)->first();
     expect($vr)->not->toBeNull()
@@ -162,10 +164,13 @@ test('employer can register with permit and creates profile', function () {
     expect($user->role)->toBe('employer');
     expect($user->first_name)->toBe('Acme');
     expect($user->last_name)->toBe('Corp');
-    expect($user->status)->toBe('active');
-    expect($user->verified_at)->not->toBeNull();
+    expect($user->status)->toBe('pending');
+    expect($user->verified_at)->toBeNull();
     expect(EmployerProfile::where('user_id', $user->id)->exists())->toBeTrue();
-    expect(VerificationRequest::where('user_id', $user->id)->exists())->toBeFalse();
+    expect(VerificationRequest::where('user_id', $user->id)
+        ->where('type', 'business_permit')
+        ->where('status', 'pending')
+        ->exists())->toBeTrue();
 });
 
 test('employer can register with company payload without representative name', function () {
@@ -186,8 +191,8 @@ test('employer can register with company payload without representative name', f
     expect($user->role)->toBe('employer');
     expect($user->first_name)->toBe('Stark Industries PH');
     expect($user->last_name)->toBe('Representative');
-    expect($user->status)->toBe('active');
-    expect($user->verified_at)->not->toBeNull();
+    expect($user->status)->toBe('pending');
+    expect($user->verified_at)->toBeNull();
     expect(EmployerProfile::where('user_id', $user->id)->exists())->toBeTrue();
 });
 
@@ -206,13 +211,44 @@ test('employer can register with only company name and email without permit', fu
     $user = User::where('email', 'nopermit@example.com')->first();
     expect($user)->not->toBeNull();
     expect($user->role)->toBe('employer');
-    expect($user->status)->toBe('active');
-    expect($user->verified_at)->not->toBeNull();
+    expect($user->status)->toBe('pending');
+    expect($user->verified_at)->toBeNull();
     expect(EmployerProfile::where('user_id', $user->id)->exists())->toBeTrue();
-    expect(VerificationRequest::where('user_id', $user->id)->exists())->toBeFalse();
+    expect(VerificationRequest::where('user_id', $user->id)
+        ->where('type', 'business_permit')
+        ->exists())->toBeTrue();
 });
 
-test('newly registered employer is immediately active and redirected to dashboard', function () {
+test('employer registration stores the submitted permit and attaches it to the review request', function () {
+    Storage::fake('private');
+
+    $permit = UploadedFile::fake()->create('permit.pdf', 300, 'application/pdf');
+
+    $this->post(route('register.store'), [
+        'role' => 'employer',
+        'company_name' => 'Harbor Light Trading',
+        'email' => 'harbor.light@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+        'business_permit_number' => 'BP-2026-004512',
+        'business_permit_file' => $permit,
+        'terms' => '1',
+    ])->assertSessionHasNoErrors();
+
+    $user = User::where('email', 'harbor.light@example.com')->firstOrFail();
+    $profile = $user->employerProfile;
+    $vr = VerificationRequest::where('user_id', $user->id)->firstOrFail();
+
+    expect($profile->business_permit_number)->toBe('BP-2026-004512')
+        ->and($profile->business_permit_path)->not->toBeNull()
+        ->and($vr->type)->toBe('business_permit')
+        ->and($vr->id_number)->toBe('BP-2026-004512')
+        ->and($vr->document_path)->toBe($profile->business_permit_path);
+
+    Storage::disk('private')->assertExists($vr->document_path);
+});
+
+test('newly registered employer is pending review and redirected to verification notice', function () {
     $response = $this->post(route('register.store'), [
         'role' => 'employer',
         'company_name' => 'Instant Access Corp',
@@ -223,8 +259,8 @@ test('newly registered employer is immediately active and redirected to dashboar
         'terms' => '1',
     ]);
 
-    $response->assertRedirect(route('dashboard'));
-    $this->get(route('dashboard'))->assertOk();
+    $response->assertRedirect(route('verification.notice'));
+    $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
 });
 
 test('newly registered candidate is redirected to verification pending', function () {

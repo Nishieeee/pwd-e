@@ -6,7 +6,6 @@ use App\Livewire\Admin\Users;
 use App\Models\ExclusionaryTerm;
 use App\Models\User;
 use App\Models\VerificationRequest;
-use App\Notifications\VerificationStatusUpdated;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -189,7 +188,12 @@ test('admin can multi approve and multi reject from admin dashboard', function (
 
     $user2 = User::factory()->create(['role' => 'employer', 'name' => 'User Two', 'status' => 'pending']);
     $user2->assignRole('employer');
-    $vr2 = VerificationRequest::create(['user_id' => $user2->id, 'type' => 'business_permit', 'status' => 'pending']);
+    $vr2 = VerificationRequest::create([
+        'user_id' => $user2->id,
+        'type' => 'business_permit',
+        'document_path' => 'documents/permits/sample_permit.pdf',
+        'status' => 'pending',
+    ]);
 
     // Multi-approve
     Livewire::actingAs($admin)

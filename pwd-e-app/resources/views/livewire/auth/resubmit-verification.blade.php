@@ -4,7 +4,7 @@
             <svg class="size-4 text-emerald-700 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
             <div>
                 <p class="font-bold">{{ __('Documents Submitted for Re-evaluation') }}</p>
-                <p class="mt-0.5 text-emerald-800">{{ __('Your updated verification file(s) have been queued. Our PESO / LGU administrators will review them shortly.') }}</p>
+                <p class="mt-0.5 text-emerald-800">{{ __('Your updated verification file(s) have been queued. A PWD-E administrator will review them shortly.') }}</p>
             </div>
         </div>
     @endif
@@ -20,7 +20,7 @@
                     <span class="font-bold">{{ __('Administrator Feedback:') }}</span> {{ $reason }}
                 </div>
             @endif
-            <p class="mt-2 text-xs text-red-700">{{ __('Please review the administrator feedback above and upload a valid, clear copy of your PWD ID card and/or Clinical Medical Certificate below.') }}</p>
+            <p class="mt-2 text-xs text-red-700">{{ $user?->isEmployer() ? __('Please review the administrator feedback above and upload a clear copy of your business permit, DTI, SEC or BIR registration below.') : __('Please review the administrator feedback above and upload a valid, clear copy of your PWD ID card and/or Clinical Medical Certificate below.') }}</p>
         </div>
     @elseif ($status === 'needs_more_docs')
         <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 shadow-2xs" role="alert">
@@ -30,7 +30,7 @@
             </div>
             <div class="mt-2.5 text-xs text-amber-900 bg-white/90 p-3 rounded-lg border border-amber-200">
                 <span class="font-bold">{{ __('Administrator Request:') }}</span>
-                <span>{{ $reason ?: __('Please upload a clearer copy of your PWD ID card or Clinical Medical Certificate to complete verification.') }}</span>
+                <span>{{ $reason ?: ($user?->isEmployer() ? __('Please upload a clearer copy of your business permit or registration document to complete verification.') : __('Please upload a clearer copy of your PWD ID card or Clinical Medical Certificate to complete verification.')) }}</span>
             </div>
             <p class="mt-2 text-xs text-amber-800">{{ __('Use the form below to re-upload a clearer scan/photo or attach an additional credential.') }}</p>
         </div>
@@ -41,7 +41,7 @@
                 <span>{{ __('Status: Pending Review (Under RA 10524 Verification)') }}</span>
             </div>
             <p class="text-xs text-body-muted">
-                {{ __('Your registration documents are queued with the PESO / LGU administrator. If the administrator requests additional documents or a clearer copy, instructions and an upload form will appear right here automatically.') }}
+                {{ __('Your registration documents are queued with a PWD-E administrator. If the administrator requests additional documents or a clearer copy, instructions and an upload form will appear right here automatically.') }}
             </p>
             @if ($user?->isCandidate())
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-primary-border/60 text-xs">

@@ -9,6 +9,7 @@ use App\Models\EmployerBranch;
 use App\Models\EmployerProfile;
 use App\Models\User;
 use App\Models\VerificationRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
@@ -97,11 +98,11 @@ class CreateNewUser implements CreatesNewUsers
             }
 
             $pwdIdUpload = $request->file('pwd_id_file')
-                ?? (($input['pwd_id_file'] ?? null) instanceof \Illuminate\Http\UploadedFile ? $input['pwd_id_file'] : null);
+                ?? (($input['pwd_id_file'] ?? null) instanceof UploadedFile ? $input['pwd_id_file'] : null);
             $medCertUpload = $request->file('medical_certificate_file')
-                ?? (($input['medical_certificate_file'] ?? null) instanceof \Illuminate\Http\UploadedFile ? $input['medical_certificate_file'] : null);
+                ?? (($input['medical_certificate_file'] ?? null) instanceof UploadedFile ? $input['medical_certificate_file'] : null);
             $permitUpload = $request->file('business_permit_file')
-                ?? (($input['business_permit_file'] ?? null) instanceof \Illuminate\Http\UploadedFile ? $input['business_permit_file'] : null);
+                ?? (($input['business_permit_file'] ?? null) instanceof UploadedFile ? $input['business_permit_file'] : null);
 
             $pwdIdPath = null;
             $medCertPath = null;
@@ -117,10 +118,10 @@ class CreateNewUser implements CreatesNewUsers
             }
             $permitPath = $permitUpload?->store('documents/permits', 'private');
 
-            $firstName = !empty($input['first_name'])
+            $firstName = ! empty($input['first_name'])
                 ? $input['first_name']
                 : ($role === 'employer' ? $input['company_name'] : '');
-            $lastName = !empty($input['last_name'])
+            $lastName = ! empty($input['last_name'])
                 ? $input['last_name']
                 : ($role === 'employer' ? 'Representative' : '');
 
@@ -148,8 +149,8 @@ class CreateNewUser implements CreatesNewUsers
                 'phone' => $phone,
                 'password' => $input['password'],
                 'role' => $role,
-                'status' => $isCandidate ? 'pending' : 'active',
-                'verified_at' => $isCandidate ? null : now(),
+                'status' => 'pending',
+                'verified_at' => null,
                 'pwd_id_number' => $isCandidate ? ($input['pwd_id_number'] ?? null) : null,
                 'pwd_id_path' => $pwdIdPath,
                 'medical_certificate_number' => $medCertNumber,
@@ -251,6 +252,17 @@ class CreateNewUser implements CreatesNewUsers
                     'business_permit_path' => $permitPath,
                 ]);
 
+                // Employers enter the same review pipeline as candidates: registration creates
+                // a pending business-permit request and the account stays locked until an
+                // administrator completes the credential checklist.
+                VerificationRequest::create([
+                    'user_id' => $user->id,
+                    'type' => 'business_permit',
+                    'id_number' => $input['business_permit_number'] ?? null,
+                    'document_path' => $permitPath,
+                    'status' => 'pending',
+                ]);
+
                 if ($isBranchOffice) {
                     if ($hqCity || $hqProvince || $hqStreet) {
                         EmployerBranch::create([
@@ -313,10 +325,10 @@ class CreateNewUser implements CreatesNewUsers
         }
 
         if (str_starts_with($raw, '+')) {
-            return '+' . preg_replace('/\D+/', '', $raw);
+            return '+'.preg_replace('/\D+/', '', $raw);
         }
 
-        $prefix = '+' . preg_replace('/\D+/', '', $countryCode);
+        $prefix = '+'.preg_replace('/\D+/', '', $countryCode);
         if ($prefix === '+') {
             $prefix = '+63';
         }
@@ -328,11 +340,11 @@ class CreateNewUser implements CreatesNewUsers
 
         if ($prefix === '+63') {
             if (str_starts_with($digits, '63') && strlen($digits) >= 12) {
-                return '+' . $digits;
+                return '+'.$digits;
             }
             $digits = ltrim($digits, '0');
         }
 
-        return $prefix . $digits;
+        return $prefix.$digits;
     }
 }

@@ -164,13 +164,20 @@ class PresentationDemoSeeder extends Seeder
             ]
         );
 
-        VerificationRequest::firstOrCreate(
+        $employerRequest = VerificationRequest::firstOrCreate(
             ['user_id' => $pendingEmployer->id, 'type' => 'business_permit'],
             [
                 'id_number' => 'BP-2026-004512',
+                'document_path' => 'documents/permits/sample_permit.pdf',
                 'status' => 'pending',
             ]
         );
+
+        // Administrators cannot approve a business registration review without a
+        // document on file, so keep the demo request attached to the sample permit.
+        if (empty($employerRequest->document_path)) {
+            $employerRequest->update(['document_path' => 'documents/permits/sample_permit.pdf']);
+        }
     }
 
     private function seedApplicationPipeline(): void

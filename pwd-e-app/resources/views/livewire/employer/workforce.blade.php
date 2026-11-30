@@ -125,6 +125,7 @@
         </div>
     </div>
 
+    {{-- Records are never deleted. Offboarding runs through End Employment (Notice of Separation) so the RA 10524 wage history survives. --}}
     <!-- Records table -->
     <div class="rounded-2xl border border-primary-border bg-white shadow-sm overflow-hidden">
         <div class="overflow-x-auto">
@@ -300,14 +301,6 @@
                                             {{ __('Reactivate') }}
                                         </button>
                                     @endif
-
-                                    {{-- Delete Record --}}
-                                    <button type="button"
-                                            wire:click="openConfirmModal('removeRecord', {{ $record->id }}, '{{ __('Permanently Delete Record?') }}', '{{ __('Are you sure you want to permanently remove this workforce record? This action cannot be undone.') }}', '{{ __('Delete Record') }}', 'bg-red-600')"
-                                            class="inline-flex items-center justify-center h-[34px] rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 hover:border-red-300 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
-                                            title="{{ __('Permanently delete record') }}">
-                                        {{ __('Delete') }}
-                                    </button>
                                 </div>
                             </td>
                         </tr>

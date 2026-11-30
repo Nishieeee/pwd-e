@@ -103,6 +103,13 @@ class VerificationQueue extends Component
         $vr = VerificationRequest::with('user')->findOrFail($id);
         $checkedMap = $this->checklists[$vr->id] ?? [];
 
+        if ($vr->type === 'business_permit' && empty($vr->document_path)) {
+            $this->addError('checklist.'.$vr->id, __('No business registration document is attached to this request. Request the document before approving.'));
+            Flux::toast(variant: 'warning', text: __('A business registration document must be on file before approval.'));
+
+            return;
+        }
+
         if (! $vr->hasCompleteChecklist($checkedMap)) {
             $this->addError('checklist.'.$vr->id, __('Please verify and check all required credential criteria before approving.'));
             Flux::toast(variant: 'warning', text: __('Complete the verification checklist before approving.'));
@@ -179,7 +186,10 @@ class VerificationQueue extends Component
     public function requestMoreDocs(int $id): void
     {
         $vr = VerificationRequest::with('user')->findOrFail($id);
-        $note = trim($this->reviewNote ?? '') ?: 'Please upload a clearer copy of your PWD ID card or Clinical Medical Certificate.';
+        $defaultNote = $vr->type === 'business_permit'
+            ? 'Please upload a clear copy of your business permit, DTI or SEC registration (BIR Form 2303 is accepted) so we can complete the review checklist.'
+            : 'Please upload a clearer copy of your PWD ID card or Clinical Medical Certificate.';
+        $note = trim($this->reviewNote ?? '') ?: $defaultNote;
 
         $vr->update([
             'status' => 'needs_more_docs',

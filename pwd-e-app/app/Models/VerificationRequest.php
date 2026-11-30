@@ -69,6 +69,7 @@ class VerificationRequest extends Model
                     'permit_number' => 'Business permit / SEC / DTI registration number is legible and valid',
                     'permit_company' => 'Registered business name and address match employer profile',
                     'permit_validity' => 'Permit is current and issued by the appropriate LGU or agency',
+                    'permit_registry' => 'Registration number cross-checked against the DTI BNRS, SEC Express, or BIR TIN verifier',
                 ],
             ];
         }

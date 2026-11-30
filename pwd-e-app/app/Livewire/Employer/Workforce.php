@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Employer;
 
+use App\Models\PlatformSetting;
 use App\Models\WorkforceRecord;
 use App\Notifications\EmploymentSeparationNotice;
 use Carbon\Carbon;
@@ -65,6 +66,7 @@ class Workforce extends Component
     {
         if (! $this->confirmRecordId || ! $this->confirmAction) {
             $this->closeConfirmModal();
+
             return;
         }
 
@@ -75,7 +77,6 @@ class Workforce extends Component
         match ($action) {
             'cancelNotice' => $this->cancelNotice($recordId),
             'reactivateRecord' => $this->reactivateRecord($recordId),
-            'removeRecord' => $this->removeRecord($recordId),
             default => null,
         };
     }
@@ -225,25 +226,6 @@ class Workforce extends Component
         $this->dispatch('toast', message: __('Record reactivated to Active Workforce.'));
     }
 
-    public function removeRecord(int $id): void
-    {
-        $record = WorkforceRecord::where('employer_profile_id', Auth::user()->employerProfile?->id)->findOrFail($id);
-
-        if (function_exists('activity')) {
-            activity('workforce')
-                ->performedOn($record)
-                ->causedBy(Auth::user())
-                ->withProperties([
-                    'candidate_profile_id' => $record->candidate_profile_id,
-                    'annual_wage' => $record->annual_wage,
-                ])
-                ->log('Workforce record removed');
-        }
-
-        $record->delete();
-        $this->dispatch('toast', message: __('Record removed.'));
-    }
-
     public function syncPwdVerification(int $id): void
     {
         $record = WorkforceRecord::with('candidateProfile.user')
@@ -282,7 +264,7 @@ class Workforce extends Component
         // Active/In-Review includes active, pending_review, or disputed
         $activeQuery = (clone $baseQuery)->where(function ($q) {
             $q->whereNull('ended_at')
-              ->orWhereIn('separation_status', ['active', 'pending_review', 'disputed']);
+                ->orWhereIn('separation_status', ['active', 'pending_review', 'disputed']);
         });
 
         // Completed/Acknowledged separations
@@ -310,15 +292,17 @@ class Workforce extends Component
         // BIR R.A. 10524: official PWD ID required for tax deduction; medical certificate qualifies for employment
         $taxEligibleList = $activeEmployeesList->filter(function ($rec) {
             $u = $rec->candidateProfile?->user;
+
             return $rec->pwd_verified && (in_array($u?->pwd_document_type, ['pwd_id', 'both'], true) || empty($u?->pwd_document_type));
         });
         $medCertOnlyCount = $activeEmployeesList->filter(function ($rec) {
             $u = $rec->candidateProfile?->user;
+
             return $rec->pwd_verified && $u?->pwd_document_type === 'medical_certificate';
         })->count();
 
-        $taxRateDecimal = \App\Models\PlatformSetting::pwdTaxDeductionDecimal();
-        $taxRateLabel = \App\Models\PlatformSetting::pwdTaxDeductionLabel();
+        $taxRateDecimal = PlatformSetting::pwdTaxDeductionDecimal();
+        $taxRateLabel = PlatformSetting::pwdTaxDeductionLabel();
 
         $totalWages = $taxEligibleList->sum('annual_wage');
         $deduction = round($totalWages * $taxRateDecimal, 2);

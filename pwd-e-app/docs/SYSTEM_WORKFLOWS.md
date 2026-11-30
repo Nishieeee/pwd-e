@@ -137,7 +137,7 @@ flowchart TD
    - Enters Registered Company Name, Authorized HR Representative Name, Work Email, and Password.
    - Enters LGU Business Permit Number and uploads business accreditation permit under RA 10524.
 2. **Administrative Accreditation:**
-   - Company profile is gated until verified by PESO/LGU administrator. Gating prevents unverified entities from publishing jobs or contacting PWD candidates.
+   - Company profile is gated until verified by a PWD-E administrator. Gating prevents unverified entities from publishing jobs or contacting PWD candidates. Business registration itself is not verified by PESO — DTI, SEC and BIR hold that mandate; the administrator reviews the uploaded permit and records which checklist criteria were confirmed.
    - **Rejection Recovery:** If rejected, employer sees admin feedback and can resubmit corrected business permit documents via the `ResubmitVerification` component.
    - **Business Permit Guard:** Even after account activation, the `EnsureEmployerHasBusinessPermit` middleware (`employer.permit`) blocks job creation/editing until a business permit is on file.
 3. **Employer Dashboard:**
@@ -180,7 +180,7 @@ flowchart TD
     - Monitors corporate compliance with the **1% PWD Employment Mandate** (RA 10524).
     - Only displays **active** workforce records (those without `ended_at`).
     - Automatically computes the **25% additional gross wage deduction** under Section 8 of RA 7277 / RA 10524 for annual corporate income tax filing — computed only from records with verified PWD status.
-    - **Soft Delete & Audit Trail:** Removing a workforce record performs a soft delete and logs the action to the activity log — no data is permanently destroyed for tax audit purposes.
+    - **Retention & Audit Trail:** There is no delete action on workforce records — both in the UI and in the component. Offboarding runs through **End Employment**, which issues a statutory Notice of Separation and logs it to the activity log, so the RA 10524 wage history behind every deduction claim is never destroyed.
     - Features a **1-click printable DOLE / BIR Statutory Certification** with official regulatory print headers.
 11. **Talent Discovery & Invitations (`/employer/talents`):**
     - Browse candidate profiles and invite promising candidates to apply for specific jobs.

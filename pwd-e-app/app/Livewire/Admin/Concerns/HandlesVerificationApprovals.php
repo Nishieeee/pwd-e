@@ -100,8 +100,18 @@ trait HandlesVerificationApprovals
             ->whereIn('status', ['pending', 'needs_more_docs'])
             ->get();
 
+        $skippedWithoutDocument = $requests->filter(
+            fn (VerificationRequest $vr) => $vr->type === 'business_permit' && empty($vr->document_path)
+        )->count();
+
+        $requests = $requests->reject(
+            fn (VerificationRequest $vr) => $vr->type === 'business_permit' && empty($vr->document_path)
+        )->values();
+
         if ($requests->isEmpty()) {
-            Flux::toast(variant: 'warning', text: __('No pending verification requests selected.'));
+            Flux::toast(variant: 'warning', text: $skippedWithoutDocument > 0
+                ? __(':count employer request(s) need a registration document attached before they can be approved.', ['count' => $skippedWithoutDocument])
+                : __('No pending verification requests selected.'));
             $this->selectedIds = [];
             $this->selectAll = false;
 
@@ -145,6 +155,10 @@ trait HandlesVerificationApprovals
         $this->selectAll = false;
 
         Flux::toast(variant: 'success', text: __("Successfully approved {$count} verification request(s)."));
+
+        if ($skippedWithoutDocument > 0) {
+            Flux::toast(variant: 'warning', text: __(':count employer request(s) were left pending because no business registration document is attached.', ['count' => $skippedWithoutDocument]));
+        }
     }
 
     public function openBulkReject(): void

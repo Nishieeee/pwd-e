@@ -71,9 +71,9 @@
         <div class="flex flex-col-reverse items-stretch overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_rgba(26,40,64,0.06)] md:grid md:grid-cols-2"
              x-data="{
                  role: '{{ old('role', 'candidate') }}',
-                 step: {{ old('role', 'candidate') === 'employer' ? ($errors->hasAny(['company_name', 'company_type', 'company_type_other', 'industry', 'industry_other', 'first_name', 'middle_name', 'last_name', 'email', 'phone', 'password']) ? 0 : ($errors->hasAny(['is_branch_office', 'branch_name', 'street_address', 'country', 'province', 'city', 'barangay', 'zip_code', 'headquarters_name', 'hq_street_address', 'hq_country', 'hq_province', 'hq_city', 'hq_barangay', 'hq_zip_code', 'terms']) ? 1 : 0)) : ($errors->hasAny(['first_name', 'middle_name', 'last_name', 'email', 'phone', 'password']) ? 0 : ($errors->hasAny(['date_of_birth']) ? 1 : ($errors->hasAny(['disability_type', 'disability_types', 'pwd_document_types', 'pwd_document_type', 'pwd_id_number', 'medical_certificate_number', 'pwd_id_file', 'medical_certificate_file', 'consent', 'terms']) ? 2 : 0))) }},
+                 step: {{ old('role', 'candidate') === 'employer' ? ($errors->hasAny(['company_name', 'company_type', 'company_type_other', 'industry', 'industry_other', 'first_name', 'middle_name', 'last_name', 'email', 'phone', 'password']) ? 0 : ($errors->hasAny(['is_branch_office', 'branch_name', 'street_address', 'country', 'province', 'city', 'barangay', 'zip_code', 'headquarters_name', 'hq_street_address', 'hq_country', 'hq_province', 'hq_city', 'hq_barangay', 'hq_zip_code']) ? 1 : ($errors->hasAny(['business_permit_number', 'business_permit_file', 'terms']) ? 2 : 0))) : ($errors->hasAny(['first_name', 'middle_name', 'last_name', 'email', 'phone', 'password']) ? 0 : ($errors->hasAny(['date_of_birth']) ? 1 : ($errors->hasAny(['disability_type', 'disability_types', 'pwd_document_types', 'pwd_document_type', 'pwd_id_number', 'medical_certificate_number', 'pwd_id_file', 'medical_certificate_file', 'consent', 'terms']) ? 2 : 0))) }},
                  candidateSteps: 3,
-                 employerSteps: 2,
+                 employerSteps: 3,
                  selectedCredentials: @js(array_values((array) $oldDocTypes)),
                  resolvedDocType() {
                      const hasPwd = Array.isArray(this.selectedCredentials) && this.selectedCredentials.includes('pwd_id');
@@ -184,8 +184,10 @@
                              );
                              return this.val('employer_province') !== '' &&
                                     this.val('employer_city') !== '' &&
-                                    branchOk &&
-                                    this.checked('employer_terms');
+                                    branchOk;
+                         }
+                         if (this.step === 2) {
+                             return this.checked('employer_terms');
                          }
                      }
                      return true;
@@ -891,6 +893,47 @@
                                 <option value="{{ $cityOpt->name }}">{{ $cityOpt->province_name }} (ZIP {{ $cityOpt->zip_code }})</option>
                             @endforeach
                         </datalist>
+
+                        <div class="flex gap-3">
+                            <button type="button" @click="prev()" class="flex h-[52px] flex-1 items-center justify-center rounded-lg border border-[#CBD5E1] text-base font-semibold text-primary-dark hover:bg-primary-tint">Back</button>
+                            <button type="button" @click="next()" :disabled="!canContinue" :class="canContinue ? 'bg-[#2A5D8F] hover:bg-[#224B73]' : 'bg-[#94A3B8] cursor-not-allowed'" class="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-lg text-base font-semibold text-white disabled:opacity-60">
+                                Continue
+                            </button>
+                        </div>
+                    </fieldset>
+
+                    {{-- Employer Step 2: Business permit upload for verification --}}
+                    <fieldset x-show="role === 'employer' && step === 2" x-cloak :disabled="role !== 'employer'" class="flex flex-col gap-4 border-0 p-0 m-0">
+                        <div>
+                            <h3 class="font-heading text-lg font-bold text-primary-dark">Business verification</h3>
+                            <p class="mt-1 text-sm leading-relaxed text-body-muted">
+                                Upload your business registration so an administrator can verify your company. Your account is activated once the review is complete.
+                            </p>
+                        </div>
+
+                        <div class="flex flex-col rounded-xl border border-[#CBD5E1] bg-slate-50/70 p-3.5">
+                            <label for="business_permit_number" class="mb-2 block text-sm font-semibold leading-snug text-primary-dark">
+                                Business permit / DTI / SEC registration number
+                                <span class="mt-0.5 block text-xs font-normal text-body-muted">The reference number an administrator will check against the issuing agency record.</span>
+                            </label>
+                            <input id="business_permit_number" name="business_permit_number" type="text" value="{{ old('business_permit_number') }}"
+                                   :disabled="role !== 'employer'" placeholder="e.g. BP-2026-004512 / DTI-1234567 / BIR 2303 TIN"
+                                   @input="updateState()"
+                                   class="h-11 w-full rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-sm text-primary-dark placeholder:text-[#94A3B8] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                            @error('business_permit_number')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+
+                            <label for="business_permit_file" class="mt-3.5 mb-2 block text-sm font-semibold leading-snug text-primary-dark">
+                                Upload business permit / DTI / SEC / BIR registration
+                                <span class="mt-0.5 block text-xs font-normal text-body-muted">Photo or PDF (max 5 MB). BIR Form 2303 is also accepted.</span>
+                            </label>
+                            <div class="mt-auto pt-1">
+                                <input id="business_permit_file" name="business_permit_file" type="file" accept=".jpg,.jpeg,.png,.pdf" :disabled="role !== 'employer'"
+                                       @change="updateState()"
+                                       class="block w-full text-xs text-body-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-primary file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-primary-dark">
+                            </div>
+                            @error('business_permit_file')<p class="mt-1.5 text-sm text-[#B3261E]">{{ $message }}</p>@enderror
+                            <p class="mt-2 text-xs text-body-muted">Reviewed by a PWD-E administrator before your account is activated. PESO does not verify business registration — DTI, SEC and BIR do.</p>
+                        </div>
 
                         <label class="flex cursor-pointer items-start gap-2 text-sm text-primary-dark pt-1">
                             <input id="employer_terms" type="checkbox" name="terms" value="1" {{ old('terms') ? 'checked' : '' }} class="mt-1 h-4 w-4" @change="updateState()">

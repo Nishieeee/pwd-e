@@ -2,6 +2,7 @@
 
 use App\Livewire\Candidate\ProfileBuilder;
 use App\Livewire\Employer\Jobs\Create as JobCreate;
+use App\Livewire\Employer\Jobs\Edit;
 use App\Livewire\Employer\Profile as EmployerProfileComponent;
 use App\Models\Accommodation;
 use App\Models\CandidateProfile;
@@ -9,6 +10,9 @@ use App\Models\EmployerBranch;
 use App\Models\EmployerProfile;
 use App\Models\JobPosting;
 use App\Models\User;
+use App\Models\VerificationRequest;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -41,7 +45,7 @@ test('employer registration stores representative middle name, phone, company ty
     ]);
 
     $response->assertSessionHasNoErrors()
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('verification.notice'));
 
     $user = User::where('email', 'hr@inclusivehorizons.ph')->firstOrFail();
     expect($user->first_name)->toBe('Ramon')
@@ -266,7 +270,7 @@ test('validation rejects empty Other specifications, short phone numbers, and su
     ]);
 
     Livewire::actingAs($employer)
-        ->test(\App\Livewire\Employer\Jobs\Edit::class, ['job' => $job])
+        ->test(Edit::class, ['job' => $job])
         ->set('employer_branch_id', $branch->id)
         ->assertSet('city', 'Iloilo City')
         ->assertSet('province', 'Iloilo')
@@ -285,7 +289,7 @@ test('validation rejects empty Other specifications, short phone numbers, and su
 });
 
 test('register page provides +63 country code selector and registers dual pwd_id + medical_certificate credentials cleanly', function () {
-    \Illuminate\Support\Facades\Storage::fake('private');
+    Storage::fake('private');
 
     $this->get(route('register'))
         ->assertOk()
@@ -294,8 +298,8 @@ test('register page provides +63 country code selector and registers dual pwd_id
         ->assertSee('Upload PWD ID Card')
         ->assertSee('Upload Medical Certificate');
 
-    $pwdFile = \Illuminate\Http\UploadedFile::fake()->create('pwd-id.pdf', 120, 'application/pdf');
-    $medFile = \Illuminate\Http\UploadedFile::fake()->create('med-cert.pdf', 120, 'application/pdf');
+    $pwdFile = UploadedFile::fake()->create('pwd-id.pdf', 120, 'application/pdf');
+    $medFile = UploadedFile::fake()->create('med-cert.pdf', 120, 'application/pdf');
 
     $response = $this->post(route('register.store'), [
         'role' => 'candidate',
@@ -321,7 +325,7 @@ test('register page provides +63 country code selector and registers dual pwd_id
         ->assertRedirect(route('verification.notice'));
 
     $user = User::where('email', 'raymond.dual@example.com')->firstOrFail();
-    $verification = \App\Models\VerificationRequest::where('user_id', $user->id)->firstOrFail();
+    $verification = VerificationRequest::where('user_id', $user->id)->firstOrFail();
 
     expect($user->phone)->toBe('+639694685197')
         ->and($user->pwd_document_type)->toBe('both')
@@ -360,7 +364,7 @@ test('employer can register as a regional branch office with both local branch a
     ]);
 
     $response->assertSessionHasNoErrors()
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('verification.notice'));
 
     $employer = User::where('email', 'zamboanga.hr@globaltech.test')->firstOrFail();
     $profile = $employer->employerProfile->fresh();
