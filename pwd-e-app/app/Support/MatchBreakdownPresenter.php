@@ -33,7 +33,7 @@ class MatchBreakdownPresenter
     {
         $resolvedOverall = $overallPct !== null ? (int) round($overallPct) : 92;
 
-        // Achievements, Hackathons, CTFs & Awards
+        // Achievements & Awards
         $achievements = ($profile && Schema::hasTable('candidate_achievements'))
             ? ($profile->relationLoaded('achievements') ? $profile->achievements : $profile->achievements()->get())
             : collect();
@@ -171,16 +171,16 @@ class MatchBreakdownPresenter
                 ],
                 [
                     'key' => 'achievements',
-                    'label' => 'Achievements, Hackathons & Awards',
+                    'label' => 'Achievements & Awards',
                     'badge' => $achievements->isNotEmpty()
                         ? ($relevantAchievementsCount > 0 ? $relevantAchievementsCount.' Role-Relevant' : $achievements->count().' Award(s)')
                         : 'Optional Boost',
                     'pct' => $awardsPct,
                     'summary' => $achievements->isNotEmpty()
                         ? ($relevantAchievementsCount > 0
-                            ? $relevantAchievementsCount.' of '.$achievements->count().' achievement(s) (e.g. hackathons, CTFs, competitions, honors) directly reinforce this role'
+                            ? $relevantAchievementsCount.' of '.$achievements->count().' achievement(s) (e.g. competitions, honors, awards) directly reinforce this role'
                             : 'Includes '.$achievements->count().' documented competition, academic, or professional achievement(s)')
-                        : 'Add hackathons, CTFs, academic honors, or industry awards in Profile Builder to boost match fit',
+                        : 'Add competitions, academic honors, or industry awards in Profile Builder to boost match fit',
                     'matched_items' => array_slice($achievementLabels, 0, 5),
                     'extra_items' => [],
                 ],

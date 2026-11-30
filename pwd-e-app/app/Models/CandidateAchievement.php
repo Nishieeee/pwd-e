@@ -31,7 +31,7 @@ class CandidateAchievement extends Model
     public static function categoryLabels(): array
     {
         return [
-            self::CATEGORY_COMPETITION => 'Hackathon / CTF / Competition',
+            self::CATEGORY_COMPETITION => 'Competition / Contest',
             self::CATEGORY_ACADEMIC => 'Academic Honor / Scholarship',
             self::CATEGORY_PROFESSIONAL => 'Workplace / Industry Award',
             self::CATEGORY_COMMUNITY => 'Open-Source / Community Recognition',

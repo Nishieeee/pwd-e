@@ -299,7 +299,7 @@
             </div>
         </section>
 
-        {{-- Section 3A: Achievements, Hackathons & Awards --}}
+        {{-- Section 3A: Achievements & Awards --}}
         @php
             $profileAchievements = $profile->relationLoaded('achievements') ? $profile->achievements : collect();
         @endphp
@@ -307,7 +307,7 @@
             <section class="space-y-4 page-break-inside-avoid">
                 <h3 class="font-heading text-xs font-bold uppercase tracking-wider text-primary-dark pb-1.5 border-b border-gray-100 flex items-center gap-2">
                     <svg class="size-4 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
-                    <span>{{ __('Achievements, Hackathons & Awards') }}</span>
+                    <span>{{ __('Achievements & Awards') }}</span>
                 </h3>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

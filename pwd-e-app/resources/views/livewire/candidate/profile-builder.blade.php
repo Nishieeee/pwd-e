@@ -1234,17 +1234,17 @@
                     </button>
                 </div>
 
-                <!-- 3D. Achievements, Hackathons, CTFs & Awards -->
+                <!-- 3D. Achievements & Awards -->
                 <div class="space-y-5 pt-8 border-t border-gray-200/80">
                     <div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <h3 class="text-base font-bold text-[#1A2840]">Achievements, Hackathons &amp; Awards</h3>
+                            <h3 class="text-base font-bold text-[#1A2840]">Achievements &amp; Awards</h3>
                             <span class="inline-flex items-center rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
                                 Boosts Job Fit Score
                             </span>
                         </div>
                         <p class="text-xs sm:text-[13px] text-gray-500 mt-1 leading-relaxed max-w-2xl">
-                            Highlight hackathon wins, CTF competitions, coding contests, academic honors (e.g. Cum Laude, Dean&apos;s List), or industry recognitions. Role-relevant achievements directly increase your match fit score.
+                            Highlight competitions, academic honors (e.g. Cum Laude, Dean&apos;s List), workplace awards, or community recognitions. Role-relevant achievements directly increase your match fit score.
                         </p>
                     </div>
 
@@ -1263,11 +1263,11 @@
 
                             <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
                                 <div class="md:col-span-5">
-                                    <label for="ach-title-{{ $aIndex }}" class="block text-xs sm:text-[13px] font-semibold text-[#1A2840] mb-1.5">Achievement / Competition Title</label>
+                                    <label for="ach-title-{{ $aIndex }}" class="block text-xs sm:text-[13px] font-semibold text-[#1A2840] mb-1.5">Achievement / Award Title</label>
                                     <input id="ach-title-{{ $aIndex }}"
                                            type="text"
                                            wire:model.live="achievements.{{ $aIndex }}.title"
-                                           placeholder="e.g., 1st Place National Hackathon / PH CTF Champion"
+                                           placeholder="e.g., 1st Place National Competition / Dean's Lister"
                                            class="h-11 w-full px-3.5 rounded-lg border border-gray-300 bg-white text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:border-[#244F73]" />
                                 </div>
                                 <div class="md:col-span-4">
@@ -1298,15 +1298,15 @@
                                     <input id="ach-issuer-{{ $aIndex }}"
                                            type="text"
                                            wire:model.live="achievements.{{ $aIndex }}.issuer"
-                                           placeholder="e.g., DICT / Google Developer Groups / DEF CON PH"
+                                           placeholder="e.g., University / Company / Organization"
                                            class="h-11 w-full px-3.5 rounded-lg border border-gray-300 bg-white text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:border-[#244F73]" />
                                 </div>
                                 <div class="md:col-span-7">
-                                    <label for="ach-desc-{{ $aIndex }}" class="block text-xs sm:text-[13px] font-semibold text-[#1A2840] mb-1.5">Key Project / Tech Stack / Impact <span class="font-normal text-gray-500">(Optional)</span></label>
+                                    <label for="ach-desc-{{ $aIndex }}" class="block text-xs sm:text-[13px] font-semibold text-[#1A2840] mb-1.5">Description / Impact <span class="font-normal text-gray-500">(Optional)</span></label>
                                     <input id="ach-desc-{{ $aIndex }}"
                                            type="text"
                                            wire:model.live="achievements.{{ $aIndex }}.description"
-                                           placeholder="e.g., Built accessible Laravel + Python web scanner; ranked 1st of 45 teams"
+                                           placeholder="e.g., Led the winning team; ranked 1st of 45 entries"
                                            class="h-11 w-full px-3.5 rounded-lg border border-gray-300 bg-white text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#244F73] focus:border-[#244F73]" />
                                 </div>
                             </div>
@@ -2130,7 +2130,7 @@
                 @if(!empty($validAchievements))
                     <div class="space-y-2.5 pb-4 border-b border-gray-100">
                         <div class="flex items-center justify-between">
-                            <h3 class="text-xs font-bold text-[#1A2840]">Achievements, Hackathons &amp; Awards</h3>
+                            <h3 class="text-xs font-bold text-[#1A2840]">Achievements &amp; Awards</h3>
                             <button type="button" wire:click="goToStep(2)" class="text-xs font-bold text-[#244F73] hover:underline">Edit</button>
                         </div>
                         @foreach($validAchievements as $ach)
@@ -2606,12 +2606,12 @@
                             </div>
                         </section>
 
-                        {{-- 3B. Achievements, Hackathons & Awards --}}
+                        {{-- 3B. Achievements & Awards --}}
                         @if(!empty($validAchievements))
                             <section class="resume-no-break break-inside-avoid space-y-3">
                                 <h5 class="font-heading text-xs font-bold uppercase tracking-wider text-primary-dark pb-1.5 border-b border-gray-100 flex items-center gap-2">
                                     <svg class="size-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
-                                    <span>{{ __('Achievements, Hackathons & Awards') }}</span>
+                                    <span>{{ __('Achievements & Awards') }}</span>
                                 </h5>
                                 <div class="space-y-3">
                                     @foreach($validAchievements as $ach)

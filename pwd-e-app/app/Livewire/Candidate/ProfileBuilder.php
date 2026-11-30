@@ -100,7 +100,7 @@ class ProfileBuilder extends Component
     // Professional Certifications, TESDA NC & Eligibility (REV-13)
     public array $certificationsList = [];
 
-    // Achievements, Hackathons, CTFs & Awards
+    // Achievements & Awards
     public array $achievements = [];
 
     public bool $hasCustomUploadedResume = false;
@@ -336,7 +336,7 @@ class ProfileBuilder extends Component
             ];
         }
 
-        // Achievements, Hackathons & Awards
+        // Achievements & Awards
         $existingAchievements = Schema::hasTable('candidate_achievements')
             ? $profile->achievements()->get()
             : collect();
@@ -1471,11 +1471,11 @@ class ProfileBuilder extends Component
         $y -= 6.0;
 
         // ---------------------------------------------------------------------
-        // Section 3B: ACHIEVEMENTS, HACKATHONS & AWARDS
+        // Section 3B: ACHIEVEMENTS & AWARDS
         // ---------------------------------------------------------------------
         if (! empty($sections['achievements'])) {
             $ensureSpace(48.0);
-            $drawSectionHeader('Achievements, Hackathons & Awards');
+            $drawSectionHeader('Achievements & Awards');
 
             foreach ($sections['achievements'] as $ach) {
                 $achDescLines = ! empty($ach['description']) ? explode("\n", wordwrap($ach['description'], 92, "\n")) : [];
@@ -1875,7 +1875,7 @@ class ProfileBuilder extends Component
             }
         }
 
-        // Sync Achievements, Hackathons & Awards
+        // Sync Achievements & Awards
         if (Schema::hasTable('candidate_achievements')) {
             $profile->achievements()->delete();
             foreach ($this->getValidAchievements() as $ach) {

@@ -67,7 +67,7 @@ test('candidate can save hackathon and ctf achievements in profile builder, view
     // Visible on candidate's public/employer-facing profile
     Livewire::actingAs($candidate)
         ->test(ShowProfile::class)
-        ->assertSee('Achievements, Hackathons & Awards')
+        ->assertSee('Achievements & Awards')
         ->assertSee('1st Place National Accessibility Hackathon')
         ->assertSee('Grand Champion Collegiate Capture the Flag (CTF)');
 
@@ -194,10 +194,10 @@ test('hackathon and ctf achievements measurably boost software developer job mat
         ->and($winnerScores['total_score'])->toBeGreaterThan($baseScores['total_score'])
         ->and((int) round($winnerScores['total_score'] * 100))->toBeGreaterThanOrEqual(90);
 
-    // JobMatches surfaces the higher score & dedicated Achievements, Hackathons & Awards breakdown pillar
+    // JobMatches surfaces the higher score & dedicated Achievements & Awards breakdown pillar
     Livewire::actingAs($winnerUser)
         ->test(JobMatches::class, ['job' => $job->id])
-        ->assertSee('Achievements, Hackathons & Awards')
+        ->assertSee('Achievements & Awards')
         ->assertSee('2 Role-Relevant')
         ->assertSee('1st Place National Software Hackathon');
 
