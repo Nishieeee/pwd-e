@@ -75,7 +75,7 @@
                     <ul class="mt-4 space-y-2 text-sm">
                         <li class="flex items-start gap-2"><span class="text-secondary shrink-0">✓</span><p class="text-justify"><strong>Untethered Skilled Talent:</strong> Hire qualified professionals across IT, accounting, logistics, and creative sectors.</p></li>
                         <li class="flex items-start gap-2"><span class="text-secondary shrink-0">✓</span><p class="text-justify"><strong>Workplace Accessibility Matrix:</strong> Audit facility ramps, elevators, and software to earn DOLE accreditation.</p></li>
-                        <li class="flex items-start gap-2"><span class="text-secondary shrink-0">✓</span><p class="text-justify"><strong>25% Tax Deduction Claim:</strong> Automatically generate BIR Form 1702-RT schedules for significant tax savings.</p></li>
+                        <li class="flex items-start gap-2"><span class="text-secondary shrink-0">✓</span><p class="text-justify"><strong>{{ \App\Models\PlatformSetting::pwdTaxDeductionLabel() }} Tax Deduction Claim:</strong> Automatically generate BIR Form 1702-RT schedules for significant tax savings.</p></li>
                     </ul>
                     <div class="mt-auto pt-6"><a href="/employers" class="block text-center bg-secondary text-white font-semibold py-3 rounded-lg hover:bg-secondary/90">Join as Inclusive Employer →</a></div>
                 </article>
@@ -131,8 +131,8 @@
                     <div class="w-10 h-10 rounded-lg bg-secondary-tint flex items-center justify-center" aria-hidden="true"><img src="{{ asset('icons/file-chart-column.png') }}" alt="" class="w-6 h-6"></div>
                     <span class="inline-block mt-3 text-xs font-medium bg-secondary-tint text-secondary px-3 py-1 rounded-full">Philippines Tax Code</span>
                     <h3 class="font-heading text-primary-dark text-lg font-semibold mt-3">RA 10524 Tax Savings Calculator</h3>
-                    <p class="text-body-muted text-sm mt-2">Demonstrates real financial justification for corporate diversity initiatives by automatically calculating 25% additional gross payroll deductions under Republic Act No. 10524 and formatting ready-to-file BIR deduction reports.</p>
-                    <div class="bg-surface rounded-lg p-3 mt-3 text-sm text-secondary font-semibold">Measurable ROI: Companies employing verified PWDs deduct an extra 25% of annual wages directly from gross taxable income.</div>
+                    <p class="text-body-muted text-sm mt-2">Demonstrates real financial justification for corporate diversity initiatives by automatically calculating {{ \App\Models\PlatformSetting::pwdTaxDeductionLabel() }} additional gross payroll deductions under Republic Act No. 10524 and formatting ready-to-file BIR deduction reports.</p>
+                    <div class="bg-surface rounded-lg p-3 mt-3 text-sm text-secondary font-semibold">Measurable ROI: Companies employing verified PWDs deduct an extra {{ \App\Models\PlatformSetting::pwdTaxDeductionLabel() }} of annual wages directly from gross taxable income.</div>
                     <div class="mt-auto pt-6"><a href="#" class="block text-center bg-secondary text-white font-semibold py-3 rounded-lg hover:bg-secondary/90">Open Tax Calculator</a></div>
                 </article>
                 <article class="bg-white rounded-2xl shadow-sm border border-primary-border p-6 flex flex-col h-full">
@@ -195,7 +195,7 @@
                     <div class="bg-white rounded-2xl shadow-sm border border-primary-border p-6 text-left flex flex-col h-full">
                         <span class="text-xs font-medium bg-secondary-tint text-secondary px-3 py-1 rounded-full">For Inclusive Organizations</span>
                         <h3 class="font-heading text-primary-dark text-lg font-semibold mt-3">Want to Build an Inclusive Workforce?</h3>
-                        <p class="text-body-muted text-sm mt-2">Audit your workplace with our accessibility matrix, eliminate ableist hiring criteria with our NLP scanner, and claim 25% statutory gross payroll tax deductions under RA 10524.</p>
+                        <p class="text-body-muted text-sm mt-2">Audit your workplace with our accessibility matrix, eliminate ableist hiring criteria with our NLP scanner, and claim {{ \App\Models\PlatformSetting::pwdTaxDeductionLabel() }} statutory gross payroll tax deductions under RA 10524.</p>
                         <div class="mt-auto pt-6"><a href="/employers" class="block text-center bg-secondary text-white font-semibold py-3 rounded-lg min-h-[52px] flex items-center justify-center">Join as an Inclusive Employer →</a></div>
                     </div>
                 </div>

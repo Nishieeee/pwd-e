@@ -108,7 +108,7 @@
                         </div>
                         <h2 class="font-heading text-lg font-bold text-primary-dark">{{ __('Tax Incentives Tracker') }}</h2>
                         <p class="text-xs text-body-muted leading-relaxed">
-                            {{ __('Eligible employers may claim an additional 25% gross deduction on wages paid to qualified PWD hires under Republic Act No. 10524.') }}
+                            {{ __('Eligible employers may claim an additional :rate gross deduction on wages paid to qualified PWD hires under Republic Act No. 10524.', ['rate' => \App\Models\PlatformSetting::pwdTaxDeductionLabel()]) }}
                         </p>
                     </div>
                     <div class="mt-5 pt-4 border-t border-primary-border/60">

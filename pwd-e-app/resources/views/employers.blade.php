@@ -43,7 +43,7 @@
             <div class="grid md:grid-cols-3 gap-6 mt-10">
                 @foreach ([
                     ['icon'=>'users','title'=>'Untethered Skilled Talent','body'=>'Access a diverse talent pool ready to contribute across various industries, matched to your roles based on both professional skills and accessibility fit.'],
-                    ['icon'=>'percent','title'=>'Unlock Statutory Tax Incentives','body'=>'Under Republic Act No. 10524, private employers who hire PWDs are entitled to an additional tax deduction of 25% of their salaries and wages. We make claiming this benefit effortless.'],
+                    ['icon'=>'percent','title'=>'Unlock Statutory Tax Incentives','body'=>'Under Republic Act No. 10524, private employers who hire PWDs are entitled to an additional tax deduction of '.\App\Models\PlatformSetting::pwdTaxDeductionLabel().' of their salaries and wages. We make claiming this benefit effortless.'],
                     ['icon'=>'award','title'=>'Enhance Corporate Social Responsibility','body'=>'Join the network of forward-thinking corporations fostering inclusive work environments and exceeding legal employment mandates.'],
                 ] as $c)
                 <article class="bg-white rounded-2xl border border-primary-border shadow-sm p-6">
