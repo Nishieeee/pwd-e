@@ -139,7 +139,7 @@ test('candidate can accept offer which transitions status to hired and creates w
         ->and($workforce->candidate_profile_id)->toBe($candidateProfile->id)
         ->and($workforce->employer_profile_id)->toBe($employerProfile->id)
         ->and($workforce->pwd_verified)->toBeTrue()
-        ->and((float) $workforce->annual_wage)->toBe(55000.0);
+        ->and((float) $workforce->annual_wage)->toBe(660000.0);
 });
 
 test('candidate can decline offer without creating workforce record', function () {

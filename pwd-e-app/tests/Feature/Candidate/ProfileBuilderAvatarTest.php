@@ -47,7 +47,7 @@ class ProfileBuilderAvatarTest extends TestCase
 
         $html = $component->html();
         $this->assertStringContainsString('Personal Identification', $html);
-        $this->assertStringContainsString('Searchable Address', $html);
+        $this->assertStringContainsString('City / Municipality', $html);
         $this->assertStringContainsString('Spoken Languages', $html);
         $this->assertStringContainsString('Save draft', $html);
     }
