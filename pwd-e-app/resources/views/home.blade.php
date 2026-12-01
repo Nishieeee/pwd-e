@@ -152,7 +152,7 @@
         {{-- S5 Impact --}}
         <section class="bg-surface py-16">
             <div class="max-w-[1200px] mx-auto px-6 sm:px-10 lg:px-12">
-                <x-section-header eyebrow="Proven Nationwide Results" title="Real Impact &amp; Authentic Representation" intro="Verified employment metrics and real Filipino PWD professionals excelling in barrier-free physical and remote workspaces." eyebrow-tone="green" />
+                <x-section-header eyebrow="Proven Nationwide Results" title="Real Impact & Authentic Representation" intro="Verified employment metrics and real Filipino PWD professionals excelling in barrier-free physical and remote workspaces." eyebrow-tone="green" />
                 <div class="mt-10 bg-white rounded-2xl shadow-sm border border-primary-border p-6">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div class="flex items-center gap-3">
